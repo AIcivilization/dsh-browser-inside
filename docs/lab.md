@@ -1,5 +1,7 @@
 # 在一台独立 Linux 测试机复现 M1
 
+这里保留手动部署方式，供开发和回归测试使用。日常试用请直接使用[右栏向导](setup.md)。
+
 先准备自己的空白实验机。使用专用、无 sudo 权限的普通用户运行 Chromium，不给这个账户存放其他数据。只让可信的单用户 DSH 连接。本阶段的两个 systemd 用户服务按需启动，退出最后一个 SSH 会话后是否继续运行取决于系统的用户会话设置。初次演示可保留一个 SSH 会话。
 
 ## 1. 在 DSH 所在机器构建
@@ -16,7 +18,7 @@ npm run pack:lab
 
 ```sh
 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes rb-lab 'id -u; uname -sm; node -v'
-scp artifacts/dsh-remote-browser-linux-0.1.0.tar.gz rb-lab:~/rb-linux.tar.gz
+scp artifacts/dsh-remote-browser-linux-0.2.0.tar.gz rb-lab:~/rb-linux.tar.gz
 ```
 
 如果 Linux 还没有 Node.js，先完成下一节的准备工作。
@@ -65,7 +67,7 @@ cat "$data/lab.log"
 mkdir -p "$HOME/.config/dsh-remote-browser"
 cfg="$HOME/.config/dsh-remote-browser/config.json"
 if [ ! -e "$cfg" ]; then install -m 600 deploy/client.example.json "$cfg"; fi
-dsh plugin --profile web add "$PWD/artifacts/dsh-remote-browser-0.1.0.tgz"
+dsh plugin --profile web add "$PWD/artifacts/dsh-remote-browser-0.2.0.tgz"
 dsh web --host 127.0.0.1 --no-open
 ```
 
@@ -74,7 +76,7 @@ dsh web --host 127.0.0.1 --no-open
 **使用 Desktop** 时，先打开过一次 DeepSeek Harness 以初始化配置，再完全退出应用。在仓库根目录运行以下命令，完成后重新启动应用，在对话右栏选择「远程浏览器」。
 
 ```sh
-dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.1.0.tgz"
+dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.2.0.tgz"
 ```
 
 安装包已在隔离的 Desktop 配置和宿主进程中通过验证。真实窗口的交互测试覆盖 Web。若只安装了客户端，右栏会提示「尚未登记 VPS」。

@@ -7,7 +7,7 @@ const base = { bundle: true, format: 'esm', platform: 'node', target: 'node24', 
 await build({
   ...base,
   entryPoints: ['packages/plugin/src/host/index.ts'],
-  external: ['ws', '@deepseek-ai/*'],
+  external: ['ws', 'yaml', '@deepseek-ai/*'],
   outfile: plugin + '/index.js',
 })
 await build({
@@ -93,4 +93,27 @@ await writeFile(
     null,
     2,
   ),
+)
+
+// Ship the tested runtime with the plugin. The target never downloads executable code from a branch.
+const units = ['dsh-rb.service', 'dsh-rb-site.service']
+for (const f of units) await copyFile('deploy/linux/' + f, runtime + '/' + f)
+for (const f of ['inspect.sh', 'install.sh']) await copyFile('deploy/linux/' + f, plugin + '/' + f)
+await copyFile('node_modules/yaml/LICENSE', plugin + '/LICENSE.yaml')
+const { execFileSync } = await import('node:child_process')
+execFileSync(
+  'tar',
+  [
+    '-czf',
+    plugin + '/runtime.tar.gz',
+    '-C',
+    runtime,
+    'main.js',
+    'fixture.js',
+    'package.json',
+    'package-lock.json',
+    'LICENSE.zod',
+    ...units,
+  ],
+  { env: { ...process.env, COPYFILE_DISABLE: '1' } },
 )

@@ -42,11 +42,27 @@ export const url = z
       return false
     }
   })
+export const alias = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/)
+export const address = z.union([
+  z.ipv6(),
+  z.ipv4(),
+  z
+    .hostname()
+    .max(253)
+    .regex(/^[A-Za-z0-9]/),
+])
+const port = z.int().min(1).max(65535)
 export const config = z.strictObject({
   hostId: id,
   envId: id,
   name: z.string().trim().min(1).max(60),
-  sshAlias: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/),
+  sshAlias: alias,
+  managed: z
+    .strictObject({
+      keyId: z.string().regex(/^[a-f0-9]{32}$/),
+      direct: z.strictObject({ host: address, port }).optional(),
+    })
+    .optional(),
   sshConfig: z.string().min(1).optional(),
   allowAI: z.boolean().default(false),
 })
@@ -118,6 +134,59 @@ export const response = z.strictObject({
   ticket: id.optional(),
 })
 export type Response = z.infer<typeof response>
+export const fixtureOrigin = 'http://127.0.0.1:18321'
+const secret = z
+  .string()
+  .min(1)
+  .max(1024)
+  .regex(/^[^\0\r\n]+$/)
+export const selection = z.discriminatedUnion('source', [
+  z.strictObject({ source: z.literal('manager'), alias }),
+  z.strictObject({ source: z.literal('ssh'), alias }),
+  z.strictObject({
+    source: z.literal('manual'),
+    host: address,
+    port,
+    user: z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/),
+    identity: z
+      .string()
+      .max(220)
+      .regex(/^[a-zA-Z0-9_.-]+$/)
+      .refine((v) => !v.startsWith('.') && !v.endsWith('.pub'))
+      .optional(),
+  }),
+])
+export type Selection = z.infer<typeof selection>
+export type Candidate = { alias: string; note: string; password: boolean }
+export type Report = {
+  platform: string
+  arch: string
+  memory: number
+  space: number
+  privilege: string
+  existing: boolean
+  missing: string[]
+  target: string
+  name: string
+  allowAI: boolean
+  origins: string[]
+  reason?: string
+}
+export const setupRequest = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('discover'), source: z.enum(['manager', 'ssh']) }),
+  z.strictObject({
+    op: z.literal('inspect'),
+    selection,
+    name: z.string().trim().min(1).max(60),
+    password: secret.optional(),
+    allowAI: z.boolean(),
+    origins: z.array(url.refine((v) => new URL(v).origin === v)).max(19),
+  }),
+  z.strictObject({ op: z.literal('trust'), fingerprint: z.string().regex(/^SHA256:[a-zA-Z0-9+/]{43}$/) }),
+  z.strictObject({ op: z.literal('deploy'), plan: z.uuid(), sudoPassword: secret.optional() }),
+  z.strictObject({ op: z.literal('cancelSetup') }),
+])
+export type SetupRequest = z.infer<typeof setupRequest>
 export const uiRequest = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('connect') }),
   z.strictObject({ op: z.literal('take') }),

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { paths, wsProtocol, type State } from '@rb/protocol'
 import { Viewer, endpoint } from './Viewer.tsx'
+import { Setup, type Reply } from './Setup.tsx'
 import styles from './panel.css'
 
 type Info = {
@@ -51,6 +52,8 @@ function Icon() {
 }
 export function Panel({ sessionId, useTabInfo }: Props) {
   const visible = useTabInfo?.().tab.visible ?? true
+  const [editing, edit] = useState(false)
+  const [reply, receive] = useState<Reply>()
   const [info, setInfo] = useState<Info>()
   const [error, setError] = useState('')
   const [ticket, setTicket] = useState('')
@@ -71,6 +74,8 @@ export function Panel({ sessionId, useTabInfo }: Props) {
   }
   useEffect(() => {
     setInfo(undefined)
+    edit(false)
+    receive(undefined)
     setPending('')
     setError('')
     setOffline(false)
@@ -81,7 +86,16 @@ export function Panel({ sessionId, useTabInfo }: Props) {
     socket.onmessage = (e) => {
       if (ws.current !== socket) return
       const msg = JSON.parse(e.data)
+      if (msg.type === 'setup') {
+        if (msg.step === 'complete') {
+          edit(false)
+          receive(undefined)
+          setError('')
+        } else receive(msg)
+        return
+      }
       if (msg.error) {
+        receive({ step: 'error', message: messages[msg.error] || msg.error })
         setError(messages[msg.error] || msg.error)
         setPending('')
         return
@@ -110,17 +124,26 @@ export function Panel({ sessionId, useTabInfo }: Props) {
     }
   }, [sessionId, visible, reconnect])
   const state = info?.state
+  const setup = !!sessionId && !!info && !offline && (editing || (!info.configured && !info.busy))
   const transition = pending === 'take' || pending === 'give'
   const preparing = transition || pending === 'connect'
   useEffect(() => {
     setTicket('')
     compose(false)
-    if (!visible || !state || locked || state.mode === 'paused' || state.mode === 'taking' || preparing)
+    if (
+      setup ||
+      !visible ||
+      !state ||
+      locked ||
+      state.mode === 'paused' ||
+      state.mode === 'taking' ||
+      preparing
+    )
       return
     // Let the control response settle before requesting a single-use display ticket.
     const timer = setTimeout(() => send('view'), 30)
     return () => clearTimeout(timer)
-  }, [state?.instanceId, state?.epoch, state?.mode, locked, visible, preparing])
+  }, [state?.instanceId, state?.epoch, state?.mode, locked, visible, preparing, setup])
   return (
     <section className="rb-shell" aria-label="远程浏览器">
       <style>{styles}</style>
@@ -132,14 +155,40 @@ export function Panel({ sessionId, useTabInfo }: Props) {
             {state.hostId} / {state.envId}
           </small>
         )}
-        {state && !locked && (
+        {info?.configured && !state && !info.busy && !setup && (
+          <button
+            disabled={!!pending}
+            onClick={() => {
+              receive(undefined)
+              edit(true)
+              setError('')
+            }}
+          >
+            设置 VPS
+          </button>
+        )}
+        {state && !locked && !setup && (
           <button disabled={!!pending} onClick={() => send('release')}>
             断开
           </button>
         )}
       </header>
-      {error && <div role="alert">{error}</div>}
-      {!sessionId || offline || !state || locked || state.mode === 'paused' ? (
+      {error && !setup && <div role="alert">{error}</div>}
+      {setup ? (
+        <Setup
+          current={info?.name}
+          reply={reply}
+          dispatch={(op) => {
+            edit(true)
+            setError('')
+            ws.current?.send(JSON.stringify(op))
+          }}
+          exit={() => {
+            edit(false)
+            receive(undefined)
+          }}
+        />
+      ) : !sessionId || offline || !state || locked || state.mode === 'paused' ? (
         <div className="rb-center">
           <Icon />
           <strong>
@@ -157,13 +206,9 @@ export function Panel({ sessionId, useTabInfo }: Props) {
                         ? '其他对话正在使用'
                         : info.configured
                           ? '连接远程浏览器'
-                          : '尚未登记 VPS'}
+                          : '准备设置 VPS'}
           </strong>
-          <small>
-            {info && !info.configured
-              ? '按项目说明设置 SSH 别名和远端环境，再重启 DSH。'
-              : '网页只在指定的 Linux VPS 上运行。'}
-          </small>
+          <small>网页只在指定的 Linux VPS 上运行。</small>
           {offline ? (
             <button onClick={() => retry((n) => n + 1)}>重连 DSH</button>
           ) : (
@@ -212,7 +257,7 @@ export function Panel({ sessionId, useTabInfo }: Props) {
           <button>发送</button>
         </form>
       )}
-      {state && !locked && (
+      {state && !locked && !setup && (
         <footer>
           <div className="rb-mode" aria-live="polite">
             <i data-manual={manual} />

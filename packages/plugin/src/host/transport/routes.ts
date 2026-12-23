@@ -2,7 +2,8 @@ import { createWebSocketStream, WebSocketServer, WebSocket } from 'ws'
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { uiRequest, paths, wsProtocol, codeOf, fail } from '@rb/protocol'
+import { Wizard } from '../setup/provision.ts'
+import { setupRequest, uiRequest, paths, wsProtocol, codeOf, fail } from '@rb/protocol'
 import type { BrowserService } from '../service.ts'
 type Peer = { signal: AbortSignal }
 type Route = {
@@ -77,6 +78,8 @@ export function routes(server: WebServer, service: BrowserService) {
         if (ws.bufferedAmount > 131072) return end()
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
       }
+      const wizard = new Wizard(service, sid, send)
+      ws.once('close', () => wizard.close())
       const update = () => send({ type: 'state', ...service.info(sid, device) })
       const clear = () => {
         for (const [id, v] of tickets) if (v.client === ws || v.until < Date.now()) tickets.delete(id)
@@ -117,7 +120,13 @@ export function routes(server: WebServer, service: BrowserService) {
         }
         active = true
         try {
-          const parsed = uiRequest.safeParse(JSON.parse(data.toString()))
+          const body = JSON.parse(data.toString())
+          const setup = setupRequest.safeParse(body)
+          if (setup.success) {
+            await wizard.run(setup.data)
+            return
+          }
+          const parsed = uiRequest.safeParse(body)
           if (!parsed.success) fail('INVALID')
           const op = parsed.data
           if (op.op === 'connect') await service.connect(sid)

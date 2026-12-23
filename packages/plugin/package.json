@@ -1,7 +1,7 @@
 {
   "name": "dsh-remote-browser",
   "description": "DSH 远程浏览器 · 在 Linux VPS 上操作同一个 Chromium 页面，支持实时查看和人工接管",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
@@ -49,10 +49,11 @@
     }
   },
   "dependencies": {
-    "ws": "^8.21.3"
+    "ws": "^8.21.3",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@rb/protocol": "0.1.0",
-    "@novnc/novnc": "1.7.0"
+    "@novnc/novnc": "1.7.0",
+    "@rb/protocol": "0.2.0"
   }
 }

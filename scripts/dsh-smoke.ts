@@ -49,8 +49,12 @@ async function check(base: string, cookie: string) {
           assert.equal(b.toString(), 'RB01')
           ok()
         } else {
-          assert.equal(JSON.parse(b.toString()).type, 'state')
-          s.send(Buffer.from('RB01'))
+          const msg = JSON.parse(b.toString())
+          if (msg.type === 'state') s.send(JSON.stringify({ op: 'discover', source: 'manager' }))
+          else {
+            assert.deepEqual(msg, { type: 'setup', step: 'list', source: 'manager', items: [] })
+            s.send(Buffer.from('RB01'))
+          }
         }
       })
     })
@@ -166,7 +170,7 @@ async function smoke(desktop: boolean) {
     await check(origin, cookie)
     console.log(
       (desktop ? 'Desktop host (isolated IPC)' : 'Web host') +
-        ' · rejected anonymous, authenticated state + binary OK',
+        ' · rejected anonymous, authenticated setup + binary OK',
     )
   } finally {
     if (child?.pid && child.exitCode === null) {

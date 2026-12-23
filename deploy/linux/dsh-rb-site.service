@@ -1,0 +1,17 @@
+[Unit]
+Description=DSH remote browser loopback test site
+After=network.target
+
+[Service]
+User=dsh-rb
+Group=dsh-rb
+WorkingDirectory=/opt/dsh-remote-browser/current
+ExecStart=/opt/dsh-remote-browser/node-24.22.3/bin/node fixture.js
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

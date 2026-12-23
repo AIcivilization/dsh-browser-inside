@@ -1,0 +1,21 @@
+[Unit]
+Description=DSH remote browser
+After=network.target dsh-rb-site.service
+Requires=dsh-rb-site.service
+
+[Service]
+Type=simple
+User=dsh-rb
+Group=dsh-rb
+Environment=HOME=/var/lib/dsh-rb
+Environment=DSH_RB_RUNTIME_CONFIG=/opt/dsh-remote-browser/current/config.json
+WorkingDirectory=/opt/dsh-remote-browser/current
+ExecStart=/opt/dsh-remote-browser/node-24.22.3/bin/node main.js serve
+KillMode=mixed
+TimeoutStopSec=30
+UMask=0077
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

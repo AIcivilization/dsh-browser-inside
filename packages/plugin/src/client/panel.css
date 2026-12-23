@@ -114,3 +114,143 @@
   color: #f0f4fc;
   background: #191e28;
 }
+.rb-setup {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+}
+.rb-wrap {
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 32px 24px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.rb-wrap h2 {
+  font: 600 21px/1.3 system-ui;
+  margin: 6px 0 0;
+}
+.rb-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.rb-steps span {
+  color: var(--rb-muted);
+  border-top: 3px solid var(--rb-border);
+  font-size: 12px;
+  padding-top: 7px;
+}
+.rb-steps span[data-active='true'] {
+  border-color: #5277e9;
+  color: inherit;
+}
+.rb-wrap p {
+  line-height: 1.7;
+  color: var(--rb-muted);
+  margin: 0;
+}
+.rb-shell .rb-source {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 15px;
+}
+.rb-source svg {
+  flex-shrink: 0;
+  color: #537beb;
+}
+.rb-source span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.rb-source b {
+  font-weight: 600;
+}
+.rb-source small {
+  display: block;
+  margin-top: 3px;
+}
+.rb-wrap .rb-back {
+  align-self: flex-start;
+}
+.rb-shell .rb-setup form {
+  display: flex;
+  flex-flow: column nowrap;
+  padding: 0;
+  border: 0;
+  gap: 14px;
+  align-items: stretch;
+}
+.rb-wrap label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rb-wrap input:not([type='checkbox']),
+.rb-wrap select {
+  flex: none;
+  border: 1px solid var(--rb-border);
+  color: inherit;
+  font: inherit;
+  border-radius: 7px;
+  background: transparent;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+.rb-wrap button.rb-main {
+  padding: 10px;
+}
+.rb-wrap label.rb-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.rb-wrap .rb-check input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: #305ad3;
+}
+.rb-two {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+}
+.rb-report {
+  border: 1px solid var(--rb-border);
+  border-radius: 10px;
+  padding: 6px 14px;
+}
+.rb-report > div {
+  display: grid;
+  grid-template-columns: 75px minmax(0, 1fr);
+  padding: 8px 0;
+}
+.rb-report > div + div {
+  border-top: 1px solid var(--rb-border);
+}
+.rb-wrap code {
+  padding: 12px;
+  border: 1px solid var(--rb-border);
+  border-radius: 8px;
+  user-select: text;
+}
+.rb-wrap progress {
+  width: 100%;
+  accent-color: #305ad3;
+}
+@container (max-width:340px) {
+  .rb-wrap {
+    padding: 20px 13px;
+  }
+  .rb-steps span {
+    font-size: 11px;
+  }
+}

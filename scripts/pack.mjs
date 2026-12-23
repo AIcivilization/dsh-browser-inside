@@ -14,7 +14,16 @@ for (const path of ['package.json', 'packages/runtime/lib/package.json', 'packag
   assert.equal(JSON.parse(await readFile(path, 'utf8')).version, pack.version, 'Version mismatch in ' + path)
 }
 const files = pack.files.map((f) => f.path)
-for (const required of ['lib/index.js', 'lib/client.js', 'cordis.patch.yml', 'package.json', 'README.md'])
+for (const required of [
+  'lib/index.js',
+  'lib/client.js',
+  'lib/runtime.tar.gz',
+  'lib/inspect.sh',
+  'lib/install.sh',
+  'cordis.patch.yml',
+  'package.json',
+  'README.md',
+])
   assert(files.includes(required))
 assert(!files.some((f) => /node_modules|playwright|fixture|\.env|\.sock|config\.json/.test(f)))
 const linux = 'dsh-remote-browser-linux-' + pack.version + '.tar.gz'

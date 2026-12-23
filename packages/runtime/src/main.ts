@@ -34,7 +34,10 @@ function relay(path: string) {
 async function serve() {
   if (process.platform !== 'linux' || process.getuid?.() === 0) fail('DENIED')
   process.umask(0o077)
-  const conf = linuxConfig.parse(JSON.parse(await readFile(join(root, 'config.json'), 'utf8')))
+  const conf = linuxConfig.parse(
+    JSON.parse(await readFile(process.env.DSH_RB_RUNTIME_CONFIG || join(root, 'config.json'), 'utf8')),
+  )
+  await mkdir(root, { recursive: true, mode: 0o700 })
   await chmod(root, 0o700)
   const dir = join(root, conf.envId)
   await mkdir(dir, { recursive: true, mode: 0o700 })
@@ -64,6 +67,7 @@ async function serve() {
   try {
     await screen.launch()
     const b = (browser = await launch(dir, conf, screen))
+    if (process.env.DSH_RB_RUNTIME_CONFIG) await b.open('http://127.0.0.1:18321/')
     for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => void stop(0))
     b.context.on('close', () => void stop(1))
     const status = (): State => ({

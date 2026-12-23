@@ -1,20 +1,13 @@
 import { readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { configFile, saveConfig } from './setup/paths.ts'
+import { SetupError } from './setup/catalog.ts'
 import { EventEmitter } from 'node:events'
 import { config, fail, target, type State, type Config, type Op, type Response } from '@rb/protocol'
 import { RPC, sshDial, type Dial } from './transport/ssh.ts'
 
 export function loadConfig() {
   try {
-    return config.parse(
-      JSON.parse(
-        readFileSync(
-          process.env.DSH_RB_CONFIG || join(homedir(), '.config/dsh-remote-browser/config.json'),
-          'utf8',
-        ),
-      ),
-    )
+    return config.parse(JSON.parse(readFileSync(configFile(), 'utf8')))
   } catch {
     return undefined
   }
@@ -30,21 +23,71 @@ export class BrowserService extends EventEmitter {
   private state?: State
   private heartbeat?: ReturnType<typeof setInterval>
   private revision = 0
-  private readonly dial?: Dial
+  private configuring = false
+  private dial?: Dial
   constructor(
-    readonly conf?: Config,
+    public conf?: Config,
     dial?: Dial,
   ) {
     super()
     this.dial = dial ?? (conf ? sshDial(conf) : undefined)
   }
+  async provision(sid: string, deploy: () => Promise<Config>, signal: AbortSignal) {
+    if (this.sid || this.connecting || this.configuring)
+      throw new SetupError('请先断开当前会话，等待其他部署完成')
+    const old = this.conf,
+      dial = this.dial
+    this.configuring = true
+    this.emit('change')
+    try {
+      const next = await deploy()
+      signal.throwIfAborted()
+      this.conf = next
+      this.dial = sshDial(next)
+      try {
+        await this.openConnection(sid)
+        const { ticket } = await this.rpc!.call({ op: 'view', device: 'setup-check' })
+        if (!ticket) fail('NOT_READY')
+        const screen = this.screen(ticket)
+        await new Promise<void>((ok, bad) => {
+          const timeout = setTimeout(() => screen.destroy(), 12000)
+          let buf = ''
+          screen.on('error', bad)
+          screen.on('close', () => {
+            clearTimeout(timeout)
+            bad(new Error('screen'))
+          })
+          screen.on('data', (chunk) => {
+            buf += chunk.toString('ascii')
+            if (buf.length < 12) return
+            if (buf.startsWith('RFB 003.')) ok()
+            else bad(new Error('screen'))
+            screen.destroy()
+          })
+        })
+      } catch {
+        throw new SetupError('服务已安装，但控制或画面连接失败。请检查 SSH 是否允许 dsh-rb 账户使用公钥登录')
+      }
+      signal.throwIfAborted()
+      if (!this.rpc) fail('OFFLINE')
+      await saveConfig(next)
+    } catch (e) {
+      this.close()
+      this.conf = old
+      this.dial = dial
+      throw e
+    } finally {
+      this.configuring = false
+      this.emit('change')
+    }
+  }
   info(sid: string, device: string) {
-    const bound = this.sid === sid
+    const bound = this.sid === sid && !this.configuring
     return {
       name: this.conf?.name,
       configured: !!this.conf,
       allowAI: this.conf?.allowAI ?? false,
-      busy: !!this.sid && !bound,
+      busy: this.configuring || (!!this.sid && !bound),
       state: bound ? this.state : undefined,
       mine: bound && this.device === device,
     }
@@ -65,6 +108,10 @@ export class BrowserService extends EventEmitter {
     if (changed) this.emit('change')
   }
   async connect(sid: string) {
+    if (this.configuring) fail('BUSY')
+    return this.openConnection(sid)
+  }
+  private async openConnection(sid: string) {
     if (!sid) fail('INVALID')
     if (!this.dial || !this.conf) fail('UNCONFIGURED')
     if (this.sid && sid !== this.sid) fail('BUSY')
@@ -112,6 +159,7 @@ export class BrowserService extends EventEmitter {
     return this.connecting
   }
   async tool(sid: string, op: ToolOp, signal?: AbortSignal) {
+    if (this.configuring) fail('BUSY')
     if (!this.conf?.allowAI) fail('DENIED')
     if (signal?.aborted) fail('CANCELLED')
     if (op.op === 'open') await this.connect(sid)
@@ -126,6 +174,7 @@ export class BrowserService extends EventEmitter {
     return r.observation ?? { mode: r.state!.mode, envId: r.state!.envId, tabId: r.state!.tabId }
   }
   async user(sid: string, op: UserOp) {
+    if (this.configuring) fail('BUSY')
     if (!this.rpc || this.sid !== sid || !this.state) fail('NOT_READY')
     const rpc = this.rpc
     if (this.device && this.device !== op.device) fail('PRIVATE')
@@ -163,6 +212,7 @@ export class BrowserService extends EventEmitter {
     return s
   }
   release(sid: string, device: string) {
+    if (this.configuring) fail('BUSY')
     if (this.sid !== sid || (this.device && this.device !== device)) fail('DENIED')
     this.close()
   }
