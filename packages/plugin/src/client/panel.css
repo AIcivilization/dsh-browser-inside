@@ -1,0 +1,116 @@
+.rb-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font: 13px/1.5 system-ui;
+  color: inherit;
+  --rb-border: color-mix(in srgb, currentColor 14%, transparent);
+  --rb-muted: color-mix(in srgb, currentColor 70%, transparent);
+}
+.rb-shell header,
+.rb-shell footer,
+.rb-shell form {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  flex-shrink: 0;
+}
+.rb-shell header {
+  border-bottom: 1px solid var(--rb-border);
+}
+.rb-shell header strong,
+.rb-shell form input,
+.rb-mode {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rb-shell footer,
+.rb-shell form {
+  border-top: 1px solid var(--rb-border);
+}
+.rb-shell button,
+.rb-shell input {
+  border: 1px solid var(--rb-border);
+  color: inherit;
+  border-radius: 8px;
+  padding: 6px 11px;
+  background: transparent;
+  font: inherit;
+}
+.rb-shell button {
+  cursor: pointer;
+}
+.rb-shell button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.rb-shell button:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.rb-shell button.rb-main {
+  background: #305ad3;
+  color: white;
+  border-color: transparent;
+}
+.rb-shell button.rb-main:hover {
+  background: #244fc9;
+}
+.rb-shell small {
+  color: var(--rb-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.rb-mode {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.rb-shell .rb-mode i {
+  background: #198569;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.rb-shell .rb-mode i[data-manual='true'] {
+  background: #4874ef;
+}
+.rb-shell [role='alert'] {
+  padding: 8px 14px;
+  background: color-mix(in srgb, #d77938 15%, transparent);
+}
+.rb-center,
+.rb-shade {
+  display: flex;
+  gap: 12px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  text-align: center;
+}
+.rb-center {
+  flex: 1;
+}
+.rb-center svg {
+  height: 36px;
+  width: 36px;
+  color: #537eee;
+}
+.rb-viewport {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.rb-shade {
+  position: absolute;
+  inset: 0;
+  color: #f0f4fc;
+  background: #191e28;
+}

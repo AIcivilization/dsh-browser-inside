@@ -1,0 +1,7 @@
+{
+  "hostId": "lab",
+  "envId": "work",
+  "allowAI": true,
+  "executablePath": "/usr/bin/chromium",
+  "origins": ["http://127.0.0.1:18321"]
+}

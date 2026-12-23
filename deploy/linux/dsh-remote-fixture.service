@@ -1,0 +1,8 @@
+[Unit]
+Description=DSH remote browser local test site
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/lib/dsh-remote-browser
+ExecStart=/usr/bin/env node fixture.js
+UMask=0077

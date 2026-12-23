@@ -1,0 +1,12 @@
+[Unit]
+Description=DSH remote browser (M1 lab)
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/lib/dsh-remote-browser
+ExecStart=/usr/bin/env node main.js serve
+KillMode=mixed
+TimeoutStopSec=25
+UMask=0077
+StandardOutput=append:%h/.local/share/dsh-remote-browser/lab.log
+StandardError=inherit

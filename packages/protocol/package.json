@@ -1,0 +1,13 @@
+{
+  "name": "@rb/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./src/wire.ts": "./src/wire.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

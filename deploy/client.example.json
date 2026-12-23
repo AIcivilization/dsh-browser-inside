@@ -1,0 +1,7 @@
+{
+  "sshAlias": "rb-lab",
+  "hostId": "lab",
+  "envId": "work",
+  "name": "远程测试机 / 工作",
+  "allowAI": true
+}
