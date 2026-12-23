@@ -8,7 +8,7 @@ import { config, linuxConfig, setupRequest, selection, type SetupRequest } from 
 import { channelArgs } from '../../packages/plugin/src/host/transport/ssh.ts'
 import { adminArgs } from '../../packages/plugin/src/host/setup/admin.ts'
 import { discover } from '../../packages/plugin/src/host/setup/catalog.ts'
-import { saveConfig } from '../../packages/plugin/src/host/setup/paths.ts'
+import { defaultConfig, saveConfig } from '../../packages/plugin/src/host/setup/paths.ts'
 import { reportFor, Wizard } from '../../packages/plugin/src/host/setup/provision.ts'
 import { BrowserService, loadConfig } from '../../packages/plugin/src/host/service.ts'
 
@@ -165,3 +165,19 @@ test('new deployments auto-select a display and preserve explicit developer sett
   assert.deepEqual(linuxConfig.parse(lab), { ...lab, allowAI: false })
   assert(!linuxConfig.safeParse({ ...base, origins: [] }).success)
 })
+
+test('renamed plugin keeps the old config next to its device keys and prefers an existing new profile', () =>
+  temp(async (home) => {
+    const dir = join(home, '.config')
+    const old = join(dir, 'dsh-remote-browser')
+    const current = join(dir, 'dsh-browser-inside')
+    assert.equal(defaultConfig(home), join(current, 'config.json'))
+    await mkdir(join(old, 'keys'), { recursive: true })
+    assert.equal(defaultConfig(home), join(old, 'config.json'))
+    await writeFile(join(old, 'config.json'), JSON.stringify(prior))
+    assert.equal(defaultConfig(home), join(old, 'config.json'))
+    await mkdir(current)
+    await writeFile(join(current, 'config.json'), JSON.stringify({ ...prior, name: 'new' }))
+    assert.equal(defaultConfig(home), join(current, 'config.json'))
+    assert.equal(JSON.parse(await readFile(join(old, 'config.json'), 'utf8')).name, prior.name)
+  }))

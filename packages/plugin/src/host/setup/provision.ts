@@ -72,12 +72,13 @@ async function deviceKey(machine: string) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
     await promisify(execFile)(
       'ssh-keygen',
-      ['-q', '-t', 'ed25519', '-N', '', '-C', 'dsh-remote-browser', '-f', file],
+      ['-q', '-t', 'ed25519', '-N', '', '-C', 'dsh-browser-inside', '-f', file],
       { timeout: 10000 },
     )
   }
   const pub = (await readFile(file + '.pub', 'utf8')).trim()
-  if (!/^ssh-ed25519 [A-Za-z0-9+/=]+ dsh-remote-browser$/.test(pub)) throw new SetupError('本地设备公钥异常')
+  if (!/^ssh-ed25519 [A-Za-z0-9+/=]+ dsh-(?:remote-browser|browser-inside)$/.test(pub))
+    throw new SetupError('本地设备公钥异常')
   return { id, pub }
 }
 async function install(

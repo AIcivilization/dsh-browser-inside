@@ -32,8 +32,8 @@ const messages: Record<string, string> = {
   UNCONFIGURED: '请先配置 VPS',
   INVALID: '请求格式无效',
 }
-const kind = 'remote-browser'
-const key = 'dsh-remote-browser/screen'
+const kind = 'browser-inside'
+const key = 'dsh-browser-inside/screen'
 function Icon() {
   return (
     <svg
@@ -299,7 +299,7 @@ type Client = {
   effect: (fn: () => () => void, label: string) => void
 }
 export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs']
-export const name = 'dsh-remote-browser'
+export const name = 'dsh-browser-inside'
 export function apply(ctx: Client) {
   ctx.effect(
     () =>
@@ -319,12 +319,12 @@ export function apply(ctx: Client) {
           },
         ],
       }),
-    'remote-browser: tab',
+    'browser-inside: tab',
   )
   const slot = 'sidebar.right.pane.tab'
   ctx.effect(
     () => ctx.slots.inject(slot, () => ctx.slots.register({ name: slot, key }, Panel)),
-    'remote-browser: viewer',
+    'browser-inside: viewer',
   )
   const header = 'conversation.session.header.actions'
   ctx.effect(
@@ -349,6 +349,6 @@ export function apply(ctx: Client) {
           </button>
         )),
       ),
-    'remote-browser: shortcut',
+    'browser-inside: shortcut',
   )
 }

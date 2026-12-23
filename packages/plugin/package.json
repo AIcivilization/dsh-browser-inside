@@ -1,7 +1,7 @@
 {
-  "name": "dsh-remote-browser",
+  "name": "dsh-browser-inside",
   "description": "DSH 远程浏览器 · 在 Linux VPS 上操作同一个 Chromium 页面，支持实时查看和人工接管",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
@@ -9,10 +9,15 @@
     "linux",
     "vps"
   ],
-  "homepage": "https://github.com/AIcivilization/dsh-remote-browser#readme",
+  "author": "AIcivilization",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "homepage": "https://github.com/AIcivilization/dsh-browser-inside#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AIcivilization/dsh-remote-browser.git",
+    "url": "git+https://github.com/AIcivilization/dsh-browser-inside.git",
     "directory": "packages/plugin"
   },
   "type": "module",
@@ -54,6 +59,6 @@
   },
   "devDependencies": {
     "@novnc/novnc": "1.7.0",
-    "@rb/protocol": "0.2.1"
+    "@rb/protocol": "0.2.2"
   }
 }

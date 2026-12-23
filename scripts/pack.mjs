@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, copyFile, chmod } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 const out = resolve('artifacts')
@@ -13,6 +13,9 @@ const [pack] = JSON.parse(
 for (const path of ['package.json', 'packages/runtime/lib/package.json', 'packages/protocol/package.json']) {
   assert.equal(JSON.parse(await readFile(path, 'utf8')).version, pack.version, 'Version mismatch in ' + path)
 }
+assert.equal(pack.name, 'dsh-browser-inside')
+const patch = await readFile('packages/plugin/cordis.patch.yml', 'utf8')
+assert(patch.includes('name: ' + pack.name))
 const files = pack.files.map((f) => f.path)
 for (const required of [
   'lib/index.js',
@@ -36,7 +39,7 @@ for (const file of ['inspect.sh', 'install.sh']) {
   const script = await readFile('packages/plugin/lib/' + file, 'utf8')
   assert.doesNotMatch(script, /18321|\.X91-lock/, 'Managed deployment must not need lab resources')
 }
-const linux = 'dsh-remote-browser-linux-' + pack.version + '.tar.gz'
+const linux = pack.name + '-linux-' + pack.version + '.tar.gz'
 const entries = [
   'package.json',
   'package-lock.json',
@@ -58,4 +61,7 @@ for (const file of [pack.filename, linux]) {
   checks.push(hash + '  ' + file)
 }
 await writeFile(resolve(out, 'SHA256SUMS'), checks.join('\n') + '\n')
+const installer = '更新远程浏览器.command'
+await copyFile(resolve('scripts', installer), resolve(out, installer))
+await chmod(resolve(out, installer), 0o755)
 console.log(checks.join('\n'))

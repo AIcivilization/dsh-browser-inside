@@ -1,3 +1,3 @@
 - insert:
-    - id: remote-browser
-      name: dsh-remote-browser
+    - id: browser-inside
+      name: dsh-browser-inside

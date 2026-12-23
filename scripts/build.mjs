@@ -22,7 +22,7 @@ await writeFile(
   runtime + '/package.json',
   JSON.stringify(
     {
-      name: 'dsh-remote-browser-linux',
+      name: 'dsh-browser-inside-linux',
       private: true,
       type: 'module',
       version: pkg.version,
@@ -60,7 +60,7 @@ const client = await build({
 })
 await writeFile(
   plugin + '/client.js',
-  'window.__ModuleLoader__.load({id:"dsh-remote-browser",factory:(require)=>{var module={exports:{}};var exports=module.exports;\n' +
+  'window.__ModuleLoader__.load({id:"dsh-browser-inside",factory:(require)=>{var module={exports:{}};var exports=module.exports;\n' +
     lazyRfb +
     client.outputFiles[0].text +
     '\nreturn module.exports}});\n',

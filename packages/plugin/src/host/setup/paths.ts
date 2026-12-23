@@ -1,10 +1,20 @@
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { mkdir, readFile, rename, writeFile, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import type { Config } from '@rb/protocol'
+// Keep a previous registration and its device keys together, including
+// cases where the user interrupted the old installer before saving a config.
+export function defaultConfig(home: string) {
+  const base = join(home, '.config')
+  const current = join(base, 'dsh-browser-inside')
+  const previous = join(base, 'dsh-remote-browser')
+  const used = (dir: string) => existsSync(join(dir, 'config.json')) || existsSync(join(dir, 'keys'))
+  return join(!used(current) && used(previous) ? previous : current, 'config.json')
+}
 export const configFile = () =>
-  resolve(process.env.DSH_RB_CONFIG || join(homedir(), '.config/dsh-remote-browser/config.json'))
+  process.env.DSH_RB_CONFIG ? resolve(process.env.DSH_RB_CONFIG) : defaultConfig(homedir())
 export const keyFile = (id: string) => join(dirname(configFile()), 'keys', id)
 export async function saveConfig(c: Config) {
   const path = configFile()

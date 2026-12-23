@@ -1,6 +1,6 @@
-# DSH 远程浏览器
+# DSH 远程浏览器 · dsh-browser-inside
 
-0.2.1 · 直接浏览网页，自动分配虚拟屏幕
+0.2.2 · [npm 安装包](https://www.npmjs.com/package/dsh-browser-inside) · 支持 VPS Manager、SSH 和手动添加
 
 在本机 DSH 里指定一台 Linux VPS。Chromium、页面请求、浏览器配置和登录态都留在 Linux 上。DSH 负责理解对话并调用工具，插件负责连接、操作、实时画面和控制权交接。没有独立 Agent，也没有本机浏览器回退。
 
@@ -8,15 +8,15 @@
 
 [安装与自动部署](docs/setup.md) · [0.2.1 验收记录](docs/v0.2.1.md) · [旧版实验环境](docs/lab.md) · [M1 验收记录](docs/m1.md)
 
-## 在本地 DSH Desktop 试装
+## 在 DSH Desktop 中安装或更新
 
-在仓库根目录运行 `npm ci` 和 `npm run pack:lab` 生成安装包。已拿到安装包可跳过构建。先启动过一次 DSH Desktop，然后完全退出应用再执行安装命令。
+首次使用先启动一次 DSH Desktop。完全退出应用，运行以下命令，再打开 DSH，在对话右栏选择「远程浏览器」。DSH Web 用户将 `desktop` 换成 `web`。
 
 ```sh
-dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.2.1.tgz"
+dsh plugin --profile desktop add dsh-browser-inside@latest
 ```
 
-已安装旧版可直接更新。Web 用户将 `desktop` 换成 `web`。重启 DSH 后，在对话右栏选择「远程浏览器」。
+**从旧版迁移**　如果以前用本项目的 `.tgz` 安装过 0.1.0 至 0.2.1，首次迁移请在上面的命令成功后、重启 DSH 前，执行一次 `dsh plugin --profile desktop remove dsh-remote-browser`。npm 上的同名旧包属于另一个项目。详细步骤见[升级说明](docs/setup.md)。已正常部署 0.2.1 的 VPS 可以直接连接。
 
 如果 0.2.0 卡在环境检测，更新后直接重新选择 VPS。若已用 0.2.0 部署成功，请先保存网页内容，再进入「断开」→「设置 VPS」，选择原主机并确认部署一次。更新会重启远端浏览器，保留资料目录。仅更新本机插件，旧远端服务仍会限制站点。
 

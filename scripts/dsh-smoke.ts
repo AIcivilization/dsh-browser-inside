@@ -87,20 +87,20 @@ async function smoke(desktop: boolean) {
     if (!packed || desktop) {
       await mkdir(join(dir, 'node_modules'), { recursive: true })
       if (!packed)
-        await symlink(resolve('packages/plugin'), join(dir, 'node_modules/dsh-remote-browser'), 'dir')
+        await symlink(resolve('packages/plugin'), join(dir, 'node_modules/dsh-browser-inside'), 'dir')
       await writeFile(
         join(dir, 'package.json'),
         JSON.stringify({
           name: 'dsh-profile-' + profileName,
           private: true,
-          dependencies: packed ? {} : { 'dsh-remote-browser': version },
+          dependencies: packed ? {} : { 'dsh-browser-inside': version },
           dsh: {
             profile: {
               bundles: [
                 '@deepseek-ai/dsh-base',
                 '@deepseek-ai/dsh-web-app',
                 ...(desktop ? ['@deepseek-ai/dsh-desktop-host'] : []),
-                ...(packed ? [] : ['dsh-remote-browser']),
+                ...(packed ? [] : ['dsh-browser-inside']),
               ],
             },
           },
@@ -109,10 +109,10 @@ async function smoke(desktop: boolean) {
       for (const file of ['cordis.yml', 'cordis.patch.yml']) await writeFile(join(dir, file), '[]\n')
     }
     if (packed) {
-      manage('add', resolve('artifacts/dsh-remote-browser-' + version + '.tgz'))
-      const manifest = join(dir, 'node_modules/dsh-remote-browser/package.json')
+      manage('add', resolve('artifacts/dsh-browser-inside-' + version + '.tgz'))
+      const manifest = join(dir, 'node_modules/dsh-browser-inside/package.json')
       assert.equal(JSON.parse(readFileSync(manifest, 'utf8')).version, version)
-      assert(existsSync(join(dir, 'node_modules/dsh-remote-browser/lib/index.js')))
+      assert(existsSync(join(dir, 'node_modules/dsh-browser-inside/lib/index.js')))
     }
     const secret = randomBytes(32).toString('base64url')
     let log = '',
@@ -165,7 +165,7 @@ async function smoke(desktop: boolean) {
         .map((v) => v.split(';')[0])
         .join('; ')
       const index = await (await fetch(origin, { headers: { cookie } })).text()
-      assert(index.includes('dsh-remote-browser/client.js'))
+      assert(index.includes('dsh-browser-inside/client.js'))
     }
     await check(origin, cookie)
     console.log(
@@ -182,11 +182,11 @@ async function smoke(desktop: boolean) {
       clearTimeout(timer)
     }
     try {
-      if (packed && existsSync(join(dir, 'node_modules/dsh-remote-browser/lib/index.js'))) {
-        manage('remove', 'dsh-remote-browser')
-        assert(!existsSync(join(dir, 'node_modules/dsh-remote-browser/lib/index.js')))
+      if (packed && existsSync(join(dir, 'node_modules/dsh-browser-inside/lib/index.js'))) {
+        manage('remove', 'dsh-browser-inside')
+        assert(!existsSync(join(dir, 'node_modules/dsh-browser-inside/lib/index.js')))
         const profile = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
-        assert(!profile.dsh.profile.bundles.includes('dsh-remote-browser'))
+        assert(!profile.dsh.profile.bundles.includes('dsh-browser-inside'))
         console.log(profileName + ' profile install + removal OK')
       }
     } finally {
@@ -208,7 +208,7 @@ function clientReload() {
   let apply: typeof applyClient | undefined
   const loader = {
     load(def: { id: string; factory: (r: NodeJS.Require) => { apply: typeof applyClient } }) {
-      assert.equal(def.id, 'dsh-remote-browser')
+      assert.equal(def.id, 'dsh-browser-inside')
       apply = def.factory(createRequire(import.meta.url)).apply
     },
   }

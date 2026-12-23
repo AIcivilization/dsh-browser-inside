@@ -7,14 +7,14 @@ type Host = {
   effect: (factory: () => () => void, label: string) => unknown
   inject: (names: string[], fn: (ctx: Host & { webServer: WebServer }) => void) => unknown
 }
-export const name = 'dsh-remote-browser'
+export const name = 'dsh-browser-inside'
 export const inject = ['tools']
 export function apply(ctx: Host) {
   const service = new BrowserService(loadConfig())
-  ctx.effect(() => () => service.close(), 'remote-browser: service')
+  ctx.effect(() => () => service.close(), 'browser-inside: service')
   for (const def of tools(service)) ctx.tools.register(def)
   ctx.inject(['webServer'], (scope) => {
-    scope.effect(() => routes(scope.webServer, service), 'remote-browser: authenticated streams')
+    scope.effect(() => routes(scope.webServer, service), 'browser-inside: authenticated streams')
   })
 }
 export default { name, inject, apply }

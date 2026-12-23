@@ -18,7 +18,7 @@ npm run pack:lab
 
 ```sh
 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes rb-lab 'id -u; uname -sm; node -v'
-scp artifacts/dsh-remote-browser-linux-0.2.1.tar.gz rb-lab:~/rb-linux.tar.gz
+scp artifacts/dsh-browser-inside-linux-0.2.2.tar.gz rb-lab:~/rb-linux.tar.gz
 ```
 
 如果 Linux 还没有 Node.js，先完成下一节的准备工作。
@@ -64,10 +64,10 @@ cat "$data/lab.log"
 在 DSH 所在机器、仓库根目录下执行。若已有浏览器配置，请先检查内容，避免覆盖。
 
 ```sh
-mkdir -p "$HOME/.config/dsh-remote-browser"
-cfg="$HOME/.config/dsh-remote-browser/config.json"
+mkdir -p "$HOME/.config/dsh-browser-inside"
+cfg="$HOME/.config/dsh-browser-inside/config.json"
 if [ ! -e "$cfg" ]; then install -m 600 deploy/client.example.json "$cfg"; fi
-dsh plugin --profile web add "$PWD/artifacts/dsh-remote-browser-0.2.1.tgz"
+dsh plugin --profile web add "$PWD/artifacts/dsh-browser-inside-0.2.2.tgz"
 dsh web --host 127.0.0.1 --no-open
 ```
 
@@ -76,7 +76,7 @@ dsh web --host 127.0.0.1 --no-open
 **使用 Desktop** 时，先打开过一次 DeepSeek Harness 以初始化配置，再完全退出应用。在仓库根目录运行以下命令，完成后重新启动应用，在对话右栏选择「远程浏览器」。
 
 ```sh
-dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.2.1.tgz"
+dsh plugin --profile desktop add "$PWD/artifacts/dsh-browser-inside-0.2.2.tgz"
 ```
 
 安装包已在隔离的 Desktop 配置和宿主进程中通过验证。真实窗口的交互测试覆盖 Web。若只安装了客户端，右栏会提示「尚未登记 VPS」。
@@ -95,7 +95,7 @@ npm run test:pack
 
 ```sh
 export RB_TEST_LAB=yes
-export RB_TEST_CONFIG="$HOME/.config/dsh-remote-browser/config.json"
+export RB_TEST_CONFIG="$HOME/.config/dsh-browser-inside/config.json"
 npm run test:linux
 npm run test:e2e
 npm run test:web
@@ -119,5 +119,5 @@ npm run test:web
 systemctl --user stop dsh-remote-browser-lab dsh-remote-fixture
 
 # DSH 宿主，退出测试用 Web 进程后
-dsh plugin --profile web remove dsh-remote-browser
+dsh plugin --profile web remove dsh-browser-inside
 ```

@@ -94,7 +94,7 @@ export class Browser {
       const { frameTree } = await session.send('Page.getFrameTree')
       const { executionContextId } = await session.send('Page.createIsolatedWorld', {
         frameId: frameTree.frame.id,
-        worldName: 'dsh-remote-browser-focus',
+        worldName: 'dsh-browser-inside-focus',
       })
       const { result } = await session.send('Runtime.evaluate', {
         contextId: executionContextId,

@@ -1,14 +1,32 @@
-# 0.2.1 安装与部署
+# 0.2.2 安装与部署
 
-## 更新本地 DSH
+## 安装和更新
 
-打开过一次 DeepSeek Harness Desktop 后完全退出应用。已安装过插件时可以直接更新，保留原有登记。以下命令从仓库根目录运行。若使用 DSH Web，先停止测试实例，再把 `desktop` 改为 `web`。
+本项目从 0.2.2 起使用 `dsh-browser-inside` 作为 npm 包名和 DSH 插件标识。首次使用请先启动一次 DeepSeek Harness Desktop。完全退出后执行下列命令。Web 用户先停止 DSH Web，将命令中的 `desktop` 换成 `web`。
 
 ```sh
-dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.2.1.tgz"
+dsh plugin --profile desktop add dsh-browser-inside@latest
 ```
 
-从 Git 获取源码时，先执行 `npm ci && npm run pack:lab`。安装包里已经包含 Linux 运行服务、检测和安装脚本，不必单独上传另一个压缩包。用于验证 0.1.0 的独立 Linux 包及[实验步骤](lab.md)仍可使用，这两种部署方式请分开测试。
+### 旧版首次迁移
+
+仅适用于通过本仓库的本地 `dsh-remote-browser-*.tgz` 安装过 0.1.0 至 0.2.1 的用户。保持 DSH 退出，等上面的安装命令成功后，再执行一次以下命令，避免两个插件同时加载。
+
+```sh
+dsh plugin --profile desktop remove dsh-remote-browser
+```
+
+npm 上的 `dsh-remote-browser` 属于另一个项目，请勿用它更新本插件。如果使用的正是其他作者的插件，请保留其登记。迁移后重启 DSH。浏览器的工具名称、VPS 服务、SSH 设备密钥和远程浏览器数据目录不变，已有 0.2.1 服务可直接连接。
+
+### 本地打包安装
+
+从仓库根目录执行 `npm ci && npm run pack:lab`。macOS 用户可完全退出 DSH Desktop 后双击 `artifacts/更新远程浏览器.command`。它会校验安装包、安装新插件，验证成功后仅移除可以识别为本项目旧版的本地插件登记。手动安装可使用下方命令，若有本项目老版本，仍需按上文移除旧登记。
+
+```sh
+dsh plugin --profile desktop add "$PWD/artifacts/dsh-browser-inside-0.2.2.tgz"
+```
+
+插件包含 Linux 运行服务、检测和安装脚本。独立 Linux 实验包仅用于[开发者回归测试](lab.md)。
 
 ## 从 0.2.0 更新
 
@@ -41,14 +59,14 @@ dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.2.1.tgz"
 - 安装脚本识别 Debian 12/13、Ubuntu 22.04/24.04 的 x86_64 和 ARM64 系统。需要 systemd、bash、APT，最少 768 MiB 内存和 2 GiB 可用磁盘。建议使用至少 2 GiB 内存的专用测试机。实测为 Debian 12 ARM64 和 macOS DSH 0.3.0-rc.4。其他组合仍需验证。
 - 需要从 VPS 访问系统软件源、nodejs.org 及 npm。安装 TigerVNC、Openbox、中文字体等。Debian 采用系统 Chromium，Ubuntu 优先使用已安装的 Google Chrome，否则通过 Playwright 安装 Chromium 及依赖。保留浏览器沙盒。内核、AppArmor 或容器限制可能阻止启动。
 - 在 `/opt/dsh-remote-browser` 存放运行服务和校验过 SHA-256 的独立 Node.js 24.22.3。使用 `dsh-rb` 普通系统账户，持久目录在 `/var/lib/dsh-rb/.local/share/dsh-remote-browser`。安装并启用 `dsh-rb.service`。每次启动时 Xvnc 自动分配空闲屏幕，向导不再部署测试站。画面和控制走 SSH，不需要开放新的公网端口。
-- 本地配置默认在 `~/.config/dsh-remote-browser/config.json`，也可通过 `DSH_RB_CONFIG` 更改。部署按设备生成 SSH 密钥，位于同级 `keys/` 目录。请妥善保留。服务器记录受限公钥，只允许进入控制或画面通道。日常连接无需管理员密码。另一把设备密钥不能直接接管已有部署。
+- 新装时使用 `~/.config/dsh-browser-inside/config.json`。如果新目录内没有配置或密钥，插件会沿用 `~/.config/dsh-remote-browser/` 内已有的配置或密钥。显式设置的 `DSH_RB_CONFIG` 优先。部署按设备生成 SSH 密钥，位于同级 `keys/` 目录。请妥善保留。服务器记录受限公钥，只允许进入控制或画面通道。日常连接无需管理员密码。另一把设备密钥不能直接接管已有部署。
 - 配置成功替换前会备份旧文件。部署失败不会用未验证的配置覆盖原登记。更新时，服务启动检查失败会尝试切回上一个运行目录。已安装的系统包、专用账户以及完成安装后因 SSH 限制无法访问的新服务可能保留。重新部署会重启目标浏览器，先保存页面内容。
 
 ## 常见问题
 
 - **主机清单为空**　确认 VPS Manager 与远程浏览器使用同一个 DSH 主目录。检查源插件是否已经写入主机以及 SSH Include。缺失时可以直接手动添加。
 - **控制或画面验证失败**　确认 SSH 服务允许 `dsh-rb` 公钥登录。仅允许特定用户的 SSH 策略可能会拒绝新账户。请按自己的主机访问策略处理，勿关闭主机密钥校验或沙盒。
-- **仍看到屏幕 :91 或端口 18321 已占用**　这个提示来自旧版。检查当前 DSH 配置是否已更新到 0.2.1，完全退出后再重启应用。新版仍会保护同名账户、安装目录和主服务，避免误覆盖其他程序。
+- **仍看到屏幕 :91 或端口 18321 已占用**　这个提示来自旧版。检查当前 DSH 配置是否已更新到 0.2.2，完全退出后再重启应用。新版仍会保护同名账户、安装目录和主服务，避免误覆盖其他程序。
 - **仍有站点限制**　确认已在原 VPS 完成一次新版部署。独立开发环境 `lab.json` 保留测试站限制。日常浏览使用右栏向导部署的服务。
 - **新标签页出现后工具提示 STALE_TARGET**　接管浏览器，选中希望 DSH 操作的标签页并点击页面正文，再交还 DSH。旧页面的控件引用失效，需要重新读取页面。
 
