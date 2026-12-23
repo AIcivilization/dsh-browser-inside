@@ -22,9 +22,7 @@ esac
 exec 9>/run/dsh-remote-browser-install.lock
 flock -n 9 || fail conflict
 if [ ! -e "$base/.managed-v2" ]; then
-  if command -v ss >/dev/null && ss -H -lnt 'sport = :18321' | grep -q .; then fail conflict; fi
-  if [ -e "$base" ] || [ -e "$home" ] || id "$account" >/dev/null 2>&1 || [ -e /etc/systemd/system/dsh-rb.service ] || [ -e /etc/systemd/system/dsh-rb-site.service ]; then fail conflict; fi
-  [ ! -e /tmp/.X91-lock ] || fail conflict
+  if [ -e "$base" ] || [ -e "$home" ] || id "$account" >/dev/null 2>&1 || [ -e /etc/systemd/system/dsh-rb.service ]; then fail conflict; fi
   mkdir -m 0755 "$base"
   touch "$base/.managed-v2"
 fi
@@ -32,6 +30,15 @@ fi
 [ "$(df -Pm /opt|awk 'END{print $4}')" -ge 2048 ] || fail memory
 release=$(mktemp -d "$base/release.XXXXXXXX")
 old=$(readlink "$base/current" || true)
+# A pre-0.2.1 release may own a separate lab site. Never stop another listener.
+unit=/etc/systemd/system/dsh-rb.service
+legacy=/etc/systemd/system/dsh-rb-site.service
+own_site=0
+if [ -n "$old" ] && [ -f "$old/dsh-rb-site.service" ] && cmp -s "$legacy" "$old/dsh-rb-site.service" &&
+   [ "$(systemctl show -p FragmentPath --value dsh-rb-site.service)" = "$legacy" ] &&
+   [ -z "$(systemctl show -p DropInPaths --value dsh-rb-site.service)" ]; then
+  own_site=1
+fi
 switching=0
 done_ok=0
 activate(){
@@ -42,14 +49,16 @@ rollback(){
   if [ "$done_ok" = 1 ]; then return; fi
   set +e
   if [ "$switching" = 1 ]; then
-    systemctl stop dsh-rb.service dsh-rb-site.service
+    systemctl stop dsh-rb.service
     if [ -n "$old" ]; then
       activate "$old"
+      install -m 0644 "$old/dsh-rb.service" "$unit"
       systemctl daemon-reload
-      systemctl start dsh-rb-site.service dsh-rb.service
+      systemctl start dsh-rb.service
     else
-      systemctl disable dsh-rb.service dsh-rb-site.service
-      rm -f "$base/current"
+      systemctl disable dsh-rb.service
+      rm -f "$base/current" "$unit"
+      systemctl daemon-reload
     fi
   fi
   if [ "$(readlink "$base/current")" != "$release" ]; then rm -rf -- "$release"; fi
@@ -107,24 +116,22 @@ printf '%s\n' "$3" >"$base/device.pub"
 printf 'restrict,command="%s/current/relay" %s\n' "$base" "$3" >"$home/.ssh/authorized_keys"
 chmod 0644 "$home/.ssh/authorized_keys"
 step start
-for service in dsh-rb dsh-rb-site; do
-  install -m 0644 "$release/$service.service" "/etc/systemd/system/$service.service"
-done
 switching=1
-systemctl stop dsh-rb.service dsh-rb-site.service 2>/dev/null || true
+systemctl stop dsh-rb.service 2>/dev/null || true
 activate "$release"
+install -m 0644 "$release/dsh-rb.service" "$unit"
 systemctl daemon-reload
-systemctl enable dsh-rb-site.service dsh-rb.service >/dev/null
-systemctl start dsh-rb-site.service
-for i in {1..40}; do
-  if curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18321/stats >/dev/null 2>&1; then break; fi
-  sleep .25
-done
-systemctl is-active --quiet dsh-rb-site.service || fail ready
+systemctl enable dsh-rb.service >/dev/null
 systemctl start dsh-rb.service
 for i in {1..180}; do
   if systemctl is-active --quiet dsh-rb.service && test -s "$data/ready" && test -S "$data/control.sock" && test -S "$data/work/screen.sock"; then
     done_ok=1
+    if [ "$own_site" = 1 ] && cmp -s "$legacy" "$old/dsh-rb-site.service"; then
+      if systemctl disable --now dsh-rb-site.service; then
+        rm -f "$legacy"
+        systemctl daemon-reload
+      fi
+    fi
     if [ -n "$old" ]; then
       previous=$(readlink "$base/previous" || true)
       ln -sfn "$old" "$base/previous"

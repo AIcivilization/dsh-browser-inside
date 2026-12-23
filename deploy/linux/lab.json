@@ -2,6 +2,7 @@
   "hostId": "lab",
   "envId": "work",
   "allowAI": true,
+  "display": 91,
   "executablePath": "/usr/bin/chromium",
   "origins": ["http://127.0.0.1:18321"]
 }

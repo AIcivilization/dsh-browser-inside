@@ -1,14 +1,20 @@
-# 0.2.0 安装与部署
+# 0.2.1 安装与部署
 
 ## 更新本地 DSH
 
-打开过一次 DeepSeek Harness Desktop 后完全退出应用。已有 0.1.0 时直接安装新版即可，保留原有登记。以下命令从仓库根目录运行。若使用 DSH Web，先停止测试实例，再把 `desktop` 改为 `web`。
+打开过一次 DeepSeek Harness Desktop 后完全退出应用。已安装过插件时可以直接更新，保留原有登记。以下命令从仓库根目录运行。若使用 DSH Web，先停止测试实例，再把 `desktop` 改为 `web`。
 
 ```sh
-dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.2.0.tgz"
+dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.2.1.tgz"
 ```
 
 从 Git 获取源码时，先执行 `npm ci && npm run pack:lab`。安装包里已经包含 Linux 运行服务、检测和安装脚本，不必单独上传另一个压缩包。用于验证 0.1.0 的独立 Linux 包及[实验步骤](lab.md)仍可使用，这两种部署方式请分开测试。
+
+## 从 0.2.0 更新
+
+- 如果只到「检测环境」就遇到屏幕或端口占用提示，重启 DSH 后重新选择主机即可。无需手动清理锁文件或停止占用端口的程序。
+- 如果已经部署过，保存未完成的页面内容，在右栏点「断开」→「设置 VPS」，选原主机，按需要勾选 DSH 操作开关，再检测并确认部署。只升级本地插件时，远端仍按旧规则运行。
+- 更新会重启远端 Chromium，保留同一主机上的浏览器资料目录和设备密钥。服务就绪后，安装器只移除和旧版安装记录一致的自带测试站。手动修改过的测试站服务需要自行管理。
 
 ## 在右栏选择一台主机
 
@@ -24,17 +30,17 @@ dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.2.0.tgz"
 
 ## 检测、授权、部署
 
-1. 填写浏览器名称。初次建议保留默认站点。要让模型操作，请勾选「允许 DSH 读取和操作授权站点」。该选项默认关闭。需要增加测试站时填写来源，例如 `https://example.com`，多个来源用逗号分隔。跨域资源也可能需要单独授权。
+1. 填写浏览器名称。手动浏览无需添加站点。要让模型操作，请勾选「允许 DSH 读取和操作网页」。该开关默认关闭。开启后，DSH 可打开和读取 VPS 能访问的 HTTP 和 HTTPS 网页，包括内网页面。
 2. 点击「检测环境」。首次连接时请对照服务器控制台或供应商提供的公钥指纹，核对一致才信任。OpenSSH 会记住已确认的主机。遇到主机密钥变更会停止连接。
 3. 核对目标、系统、架构、磁盘、内存、登录权限和待安装项。检测阶段不会安装软件。部署确认绑定当前面板和目标，五分钟后过期，返回或关闭面板会撤销。
 4. 点击「确认并部署」。使用 root 或 sudo 完成系统变更，按需单独输入 sudo 密码。保持面板打开。安装完成后，插件使用专用账户验证控制协议和远程画面，写入配置并连接。无需再重启 DSH。
-5. 出现测试页后点「我来接管」，输入虚构测试值并提交。授权 DSH 后可以点「交还 DSH」。如果只想手动使用，保持 AI 选项关闭即可。
+5. 看到远端浏览器后点「我来接管」，在远端地址栏输入网址。若已授权 DSH，选中准备共享的标签页并点击网页正文，再点「交还 DSH」。
 
 ## 运行要求和变更
 
 - 安装脚本识别 Debian 12/13、Ubuntu 22.04/24.04 的 x86_64 和 ARM64 系统。需要 systemd、bash、APT，最少 768 MiB 内存和 2 GiB 可用磁盘。建议使用至少 2 GiB 内存的专用测试机。实测为 Debian 12 ARM64 和 macOS DSH 0.3.0-rc.4。其他组合仍需验证。
 - 需要从 VPS 访问系统软件源、nodejs.org 及 npm。安装 TigerVNC、Openbox、中文字体等。Debian 采用系统 Chromium，Ubuntu 优先使用已安装的 Google Chrome，否则通过 Playwright 安装 Chromium 及依赖。保留浏览器沙盒。内核、AppArmor 或容器限制可能阻止启动。
-- 在 `/opt/dsh-remote-browser` 存放运行服务和校验过 SHA-256 的独立 Node.js 24.22.3。使用 `dsh-rb` 普通系统账户，持久目录在 `/var/lib/dsh-rb/.local/share/dsh-remote-browser`。安装并启用 `dsh-rb.service` 和 `dsh-rb-site.service`。测试站仅监听 VPS 的 `127.0.0.1:18321`。画面和控制走 SSH，不需要开放新的公网端口。
+- 在 `/opt/dsh-remote-browser` 存放运行服务和校验过 SHA-256 的独立 Node.js 24.22.3。使用 `dsh-rb` 普通系统账户，持久目录在 `/var/lib/dsh-rb/.local/share/dsh-remote-browser`。安装并启用 `dsh-rb.service`。每次启动时 Xvnc 自动分配空闲屏幕，向导不再部署测试站。画面和控制走 SSH，不需要开放新的公网端口。
 - 本地配置默认在 `~/.config/dsh-remote-browser/config.json`，也可通过 `DSH_RB_CONFIG` 更改。部署按设备生成 SSH 密钥，位于同级 `keys/` 目录。请妥善保留。服务器记录受限公钥，只允许进入控制或画面通道。日常连接无需管理员密码。另一把设备密钥不能直接接管已有部署。
 - 配置成功替换前会备份旧文件。部署失败不会用未验证的配置覆盖原登记。更新时，服务启动检查失败会尝试切回上一个运行目录。已安装的系统包、专用账户以及完成安装后因 SSH 限制无法访问的新服务可能保留。重新部署会重启目标浏览器，先保存页面内容。
 
@@ -42,13 +48,14 @@ dsh plugin --profile desktop add "$PWD/artifacts/dsh-remote-browser-0.2.0.tgz"
 
 - **主机清单为空**　确认 VPS Manager 与远程浏览器使用同一个 DSH 主目录。检查源插件是否已经写入主机以及 SSH Include。缺失时可以直接手动添加。
 - **控制或画面验证失败**　确认 SSH 服务允许 `dsh-rb` 公钥登录。仅允许特定用户的 SSH 策略可能会拒绝新账户。请按自己的主机访问策略处理，勿关闭主机密钥校验或沙盒。
-- **旧服务占用端口**　先停止测试机上原来的手动实验服务，或选另一台机器。向导不覆盖不属于本产品的同名目录或用户。
-- **无法访问某一页面**　核对授权来源及站点依赖。当前测试版本会拦截未授权来源、WebSocket 和弹窗。不要用真实账号验证隔离强度。
+- **仍看到屏幕 :91 或端口 18321 已占用**　这个提示来自旧版。检查当前 DSH 配置是否已更新到 0.2.1，完全退出后再重启应用。新版仍会保护同名账户、安装目录和主服务，避免误覆盖其他程序。
+- **仍有站点限制**　确认已在原 VPS 完成一次新版部署。独立开发环境 `lab.json` 保留测试站限制。日常浏览使用右栏向导部署的服务。
+- **新标签页出现后工具提示 STALE_TARGET**　接管浏览器，选中希望 DSH 操作的标签页并点击页面正文，再交还 DSH。旧页面的控件引用失效，需要重新读取页面。
 
 在服务器上查看服务日志或停止自启动时可使用以下命令。停用会中断当前远程会话，保留数据。移除本地插件不会自动删除 VPS 上的服务。
 
 ```sh
-sudo systemctl status dsh-rb dsh-rb-site
-sudo journalctl -u dsh-rb -u dsh-rb-site -n 50 --no-pager
-sudo systemctl disable --now dsh-rb.service dsh-rb-site.service
+sudo systemctl status dsh-rb
+sudo journalctl -u dsh-rb -n 50 --no-pager
+sudo systemctl disable --now dsh-rb.service
 ```

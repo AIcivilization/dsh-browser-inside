@@ -109,3 +109,25 @@ test('disconnect while the input gate is opening always disables the display las
   assert.deepEqual(changes, [true, false])
   assert.equal(l.mode, 'paused')
 })
+test('handback binds the selected tab with input disabled and AI still paused', async () => {
+  const { lease, enabled } = fixture()
+  await lease.switchTo('private', 'one')
+  await lease.switchTo('ai', 'one', async () => {
+    assert(!enabled())
+    assert.equal(lease.mode, 'taking')
+    await assert.rejects(
+      lease.run('observe', async () => 42),
+      { code: 'PRIVATE' },
+    )
+  })
+  assert.equal(lease.mode, 'ai')
+  await lease.switchTo('private', 'one')
+  await assert.rejects(
+    lease.switchTo('ai', 'one', async () => {
+      throw Error('ambiguous tab')
+    }),
+    /ambiguous tab/,
+  )
+  assert.equal(lease.mode, 'paused')
+  assert(!enabled())
+})

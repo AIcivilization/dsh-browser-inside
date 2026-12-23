@@ -86,19 +86,21 @@ export class BrowserService extends EventEmitter {
     return {
       name: this.conf?.name,
       configured: !!this.conf,
+      needsUpdate: !!this.conf?.managed && !this.conf.managed.web,
       allowAI: this.conf?.allowAI ?? false,
       busy: this.configuring || (!!this.sid && !bound),
       state: bound ? this.state : undefined,
       mine: bound && this.device === device,
     }
   }
-  private update(resp: Response) {
+  private update(resp: Response, handback = false) {
     const s = resp.state
     if (!s || s.hostId !== this.conf?.hostId || s.envId !== this.conf?.envId) fail('STALE_TARGET')
     if (
       this.state &&
       (this.state.instanceId !== s.instanceId ||
-        s.tabId !== this.state.tabId ||
+        (s.tabId !== this.state.tabId &&
+          !(handback && s.mode === 'ai' && s.revision > this.state.revision)) ||
         s.epoch < this.state.epoch ||
         s.revision < this.state.revision)
     )
@@ -189,7 +191,7 @@ export class BrowserService extends EventEmitter {
       const r = await rpc.call(op)
       if (rpc !== this.rpc) fail('OFFLINE')
       if (op.op === 'give' || op.op === 'detach') this.device = undefined
-      this.update(r)
+      this.update(r, op.op === 'give')
       return r.ticket
     } catch (e) {
       if (op.op === 'take' || op.op === 'detach' || op.op === 'give') rpc.close()

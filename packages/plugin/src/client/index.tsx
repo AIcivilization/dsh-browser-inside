@@ -6,6 +6,7 @@ import styles from './panel.css'
 
 type Info = {
   configured: boolean
+  needsUpdate?: boolean
   name?: string
   busy: boolean
   allowAI: boolean
@@ -26,7 +27,7 @@ const messages: Record<string, string> = {
   DENIED: '当前环境未授权此操作',
   OFFLINE: '连接已断开，请重连原 VPS',
   BUSY: '浏览器正忙，请稍后再试',
-  STALE_TARGET: '页面已变化，请重新连接',
+  STALE_TARGET: '请重新连接并接管，点选目标网页后再交还 DSH',
   NOT_READY: '远端尚未准备好',
   UNCONFIGURED: '请先配置 VPS',
   INVALID: '请求格式无效',
@@ -208,7 +209,11 @@ export function Panel({ sessionId, useTabInfo }: Props) {
                           ? '连接远程浏览器'
                           : '准备设置 VPS'}
           </strong>
-          <small>网页只在指定的 Linux VPS 上运行。</small>
+          <small>
+            {info?.needsUpdate && !state
+              ? '旧版远端服务仍有站点限制。点击「设置 VPS」，重新选择原主机并部署新版即可解除。'
+              : '网页只在指定的 Linux VPS 上运行。'}
+          </small>
           {offline ? (
             <button onClick={() => retry((n) => n + 1)}>重连 DSH</button>
           ) : (

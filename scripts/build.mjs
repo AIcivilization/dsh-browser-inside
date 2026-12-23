@@ -96,7 +96,7 @@ await writeFile(
 )
 
 // Ship the tested runtime with the plugin. The target never downloads executable code from a branch.
-const units = ['dsh-rb.service', 'dsh-rb-site.service']
+const units = ['dsh-rb.service']
 for (const f of units) await copyFile('deploy/linux/' + f, runtime + '/' + f)
 for (const f of ['inspect.sh', 'install.sh']) await copyFile('deploy/linux/' + f, plugin + '/' + f)
 await copyFile('node_modules/yaml/LICENSE', plugin + '/LICENSE.yaml')
@@ -109,7 +109,6 @@ execFileSync(
     '-C',
     runtime,
     'main.js',
-    'fixture.js',
     'package.json',
     'package-lock.json',
     'LICENSE.zod',

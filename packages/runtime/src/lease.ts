@@ -50,7 +50,11 @@ export class Lease {
     this.screens.drop()
     this.job?.abort.abort()
   }
-  async switchTo(mode: 'ai' | 'waiting' | 'private' | 'paused', device?: string) {
+  async switchTo(
+    mode: 'ai' | 'waiting' | 'private' | 'paused',
+    device?: string,
+    handback?: () => Promise<void>,
+  ) {
     if (this.transition) fail('BUSY')
     if (mode === 'private' && this.mode === 'private') return this.human(device!)
     if (mode === 'ai' && this.mode !== 'idle') this.human(device!)
@@ -65,6 +69,10 @@ export class Lease {
       if (epoch !== this.epoch) fail('CANCELLED')
       await this.setInput(mode === 'private')
       if (epoch !== this.epoch) fail('CANCELLED')
+      if (handback) {
+        await handback()
+        if (epoch !== this.epoch) fail('CANCELLED')
+      }
       this.device = mode === 'private' ? device : undefined
       this.mode = mode
     } catch (err) {

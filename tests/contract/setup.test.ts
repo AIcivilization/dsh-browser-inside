@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { readFile, writeFile, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { config, fixtureOrigin, setupRequest, selection, type SetupRequest } from '@rb/protocol'
+import { config, linuxConfig, setupRequest, selection, type SetupRequest } from '@rb/protocol'
 import { channelArgs } from '../../packages/plugin/src/host/transport/ssh.ts'
 import { adminArgs } from '../../packages/plugin/src/host/setup/admin.ts'
 import { discover } from '../../packages/plugin/src/host/setup/catalog.ts'
@@ -72,7 +72,6 @@ test('manual input rejects command flags, path traversal and invalid credentials
       selection: manual,
       allowAI: true,
       name: 'ok',
-      origins: [],
       password: 'x\ny',
     }).success,
   )
@@ -85,23 +84,23 @@ test('preflight flags unsupported systems, insufficient space, conflicting servi
     op: 'inspect',
     name: 'example',
     selection: manual,
-    origins: [fixtureOrigin, 'https://example.org'],
     allowAI: false,
     password: 'do-not-log',
   }
+  assert(setupRequest.safeParse(request).success)
   const ok = 'RB_INFO|debian|12|aarch64|1024|4096|sudo|new|yes|' + 'f'.repeat(32) + '|Xvnc openbox'
   const check = (line: string) => reportFor(line, 'host', request).report
   const r = check(ok)
   assert(!r.reason)
   assert(!JSON.stringify(r).includes(request.password!))
-  assert.deepEqual(r.origins, [fixtureOrigin, 'https://example.org'])
+  assert(!('origins' in r))
+  assert(!check(ok.replace('|new|', '|occupied|')).reason)
   assert.equal(check(ok.replace('|new|', '|managed|')).existing, true)
   for (const [a, b] of [
     ['4096', '100'],
     ['debian', 'unknown'],
     ['sudo', 'none'],
     ['new', 'conflict'],
-    ['new', 'occupied'],
     ['yes', 'no'],
     ['aarch64', 'i386'],
   ] as const)
@@ -156,3 +155,13 @@ test('failed deployment, concurrent access and atomic config replacement', () =>
       else delete process.env.DSH_RB_CONFIG
     }
   }))
+
+test('new deployments auto-select a display and preserve explicit developer settings', () => {
+  const base = { hostId: 'lab', envId: 'work' }
+  const web = linuxConfig.parse({ ...base, origins: 'web' })
+  assert.equal(web.display, 'auto')
+  assert.equal(web.allowAI, false)
+  const lab = { ...base, origins: ['https://example.org'], display: 91 }
+  assert.deepEqual(linuxConfig.parse(lab), { ...lab, allowAI: false })
+  assert(!linuxConfig.safeParse({ ...base, origins: [] }).success)
+})

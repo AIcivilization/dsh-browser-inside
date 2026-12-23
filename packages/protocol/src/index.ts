@@ -31,17 +31,19 @@ export function codeOf(error: unknown): Code {
   return error instanceof Fault ? error.code : 'OFFLINE'
 }
 export const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/)
+export function webUrl(raw: string) {
+  try {
+    const u = new URL(raw)
+    if (['https:', 'http:'].includes(u.protocol) && !u.username && !u.password) return u
+  } catch {
+    return undefined
+  }
+  return undefined
+}
 export const url = z
   .string()
   .max(2048)
-  .refine((raw) => {
-    try {
-      const u = new URL(raw)
-      return ['https:', 'http:'].includes(u.protocol) && !u.username && !u.password
-    } catch {
-      return false
-    }
-  })
+  .refine((raw) => !!webUrl(raw))
 export const alias = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/)
 export const address = z.union([
   z.ipv6(),
@@ -59,6 +61,7 @@ export const config = z.strictObject({
   sshAlias: alias,
   managed: z
     .strictObject({
+      web: z.literal(true).optional(),
       keyId: z.string().regex(/^[a-f0-9]{32}$/),
       direct: z.strictObject({ host: address, port }).optional(),
     })
@@ -70,11 +73,15 @@ export type Config = z.infer<typeof config>
 export const linuxConfig = z.strictObject({
   hostId: id,
   envId: id,
-  display: z.number().int().min(10).max(999).default(91),
-  origins: z
-    .array(url.refine((s) => new URL(s).origin === s))
-    .min(1)
-    .max(20),
+  display: z.union([z.literal('auto'), z.number().int().min(10).max(999)]).default('auto'),
+  // Use unrestricted HTTP(S) in the wizard. Legacy and lab configs keep their explicit policy.
+  origins: z.union([
+    z.literal('web'),
+    z
+      .array(url.refine((s) => new URL(s).origin === s))
+      .min(1)
+      .max(20),
+  ]),
   allowAI: z.boolean().default(false),
   executablePath: z.string().startsWith('/').optional(),
 })
@@ -134,7 +141,6 @@ export const response = z.strictObject({
   ticket: id.optional(),
 })
 export type Response = z.infer<typeof response>
-export const fixtureOrigin = 'http://127.0.0.1:18321'
 const secret = z
   .string()
   .min(1)
@@ -169,7 +175,6 @@ export type Report = {
   target: string
   name: string
   allowAI: boolean
-  origins: string[]
   reason?: string
 }
 export const setupRequest = z.discriminatedUnion('op', [
@@ -180,7 +185,6 @@ export const setupRequest = z.discriminatedUnion('op', [
     name: z.string().trim().min(1).max(60),
     password: secret.optional(),
     allowAI: z.boolean(),
-    origins: z.array(url.refine((v) => new URL(v).origin === v)).max(19),
   }),
   z.strictObject({ op: z.literal('trust'), fingerprint: z.string().regex(/^SHA256:[a-zA-Z0-9+/]{43}$/) }),
   z.strictObject({ op: z.literal('deploy'), plan: z.uuid(), sudoPassword: secret.optional() }),

@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { config, fixtureOrigin, linuxConfig, type Report, type SetupRequest } from '@rb/protocol'
+import { config, linuxConfig, type Report, type SetupRequest } from '@rb/protocol'
 import { admin, destination, quote, TrustNeeded } from './admin.ts'
 import { discover, validateSource, SetupError } from './catalog.ts'
 import { keyFile } from './paths.ts'
@@ -43,7 +43,6 @@ export function reportFor(output: string, target: string, request: Inspect) {
     reason = '需要带 systemd 和 APT 的 Debian 12/13 或 Ubuntu 22.04/24.04，支持 x86_64、ARM64'
   else if (!['sudo', 'root', 'password'].includes(privilege)) reason = '部署需要 root 或 sudo 权限'
   else if (mode === 'conflict') reason = '已有同名账户、目录或服务，安装已停止'
-  else if (mode === 'occupied') reason = '屏幕 :91 或测试站端口 18321 已占用'
   else if (Number(disk) < 2048 || Number(ram) < 768) reason = '至少需要 2 GiB 空闲磁盘和 768 MiB 内存'
   const report: Report = {
     target,
@@ -56,7 +55,6 @@ export function reportFor(output: string, target: string, request: Inspect) {
     existing: mode === 'managed',
     missing: missing?.trim().split(/\s+/).filter(Boolean) ?? [],
     allowAI: request.allowAI,
-    origins: [...new Set([fixtureOrigin, ...request.origins])],
     reason,
   }
   return { report, machine }
@@ -97,12 +95,13 @@ async function install(
   const key = await deviceKey(machine)
   const route = request.selection
   const ids = { hostId: 'vps-' + key.id.slice(0, 12), envId: 'work', allowAI: report.allowAI }
-  const remote = linuxConfig.parse({ ...ids, origins: report.origins })
+  const remote = linuxConfig.parse({ ...ids, origins: 'web' })
   const next = config.parse({
     ...ids,
     name: report.name,
     sshAlias: route.source === 'manual' ? ids.hostId : route.alias,
     managed: {
+      web: true,
       keyId: key.id,
       direct: route.source === 'manual' ? { host: route.host, port: route.port } : undefined,
     },

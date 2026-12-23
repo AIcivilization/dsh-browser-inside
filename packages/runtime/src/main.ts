@@ -14,7 +14,7 @@ import {
   type State,
 } from '@rb/protocol'
 import { encode, lines } from '@rb/protocol/src/wire.ts'
-import { launch } from './browser/launch.ts'
+import { launch, canBrowse } from './browser/launch.ts'
 import { Display } from './browser/display.ts'
 import { Lease } from './lease.ts'
 
@@ -67,7 +67,6 @@ async function serve() {
   try {
     await screen.launch()
     const b = (browser = await launch(dir, conf, screen))
-    if (process.env.DSH_RB_RUNTIME_CONFIG) await b.open('http://127.0.0.1:18321/')
     for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => void stop(0))
     b.context.on('close', () => void stop(1))
     const status = (): State => ({
@@ -114,14 +113,14 @@ async function serve() {
         case 'give':
           lease.human(op.device)
           b.invalidate()
-          await lease.switchTo('ai', op.device)
+          await lease.switchTo('ai', op.device, () => b.handback())
           return {}
         case 'requestHuman':
           await lease.switchTo('waiting')
           b.invalidate()
           return {}
         case 'open':
-          if (!conf.origins.includes(new URL(op.url).origin)) fail('DENIED')
+          if (!canBrowse(op.url, conf.origins)) fail('DENIED')
           if (lease.mode === 'idle') await lease.switchTo('ai')
           await lease.run(req.requestId, () => b.open(op.url))
           return {}

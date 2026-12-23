@@ -182,7 +182,7 @@ export async function admin(
       node: 'Node.js 或 Playwright 安装失败，请检查 VPS 到 nodejs.org 和 npm 的连接',
       browser: 'Chromium 安装失败，请检查软件源及浏览器下载网络',
       account: '无法创建专用账户，请检查用户管理权限',
-      start: '启动失败，请查看远端 dsh-rb 和 dsh-rb-site 的 systemd 日志',
+      start: '启动失败，请查看远端 dsh-rb 的 systemd 日志',
     }
     if (failures[stage]) throw new SetupError(failures[stage])
     throw new SetupError(

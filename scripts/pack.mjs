@@ -26,6 +26,16 @@ for (const required of [
 ])
   assert(files.includes(required))
 assert(!files.some((f) => /node_modules|playwright|fixture|\.env|\.sock|config\.json/.test(f)))
+const runtimeEntries = execFileSync('tar', ['-tzf', 'packages/plugin/lib/runtime.tar.gz'], {
+  encoding: 'utf8',
+})
+  .trim()
+  .split('\n')
+assert(runtimeEntries.includes('dsh-rb.service') && !runtimeEntries.some((f) => /fixture|rb-site/.test(f)))
+for (const file of ['inspect.sh', 'install.sh']) {
+  const script = await readFile('packages/plugin/lib/' + file, 'utf8')
+  assert.doesNotMatch(script, /18321|\.X91-lock/, 'Managed deployment must not need lab resources')
+}
 const linux = 'dsh-remote-browser-linux-' + pack.version + '.tar.gz'
 const entries = [
   'package.json',

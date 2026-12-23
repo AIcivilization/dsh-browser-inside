@@ -20,7 +20,7 @@ const stages: Record<string, string> = {
   node: '准备独立 Node.js 环境',
   browser: '配置 Chromium 和沙盒',
   account: '配置专用账户和连接密钥',
-  start: '启动服务与本机测试站',
+  start: '分配空闲屏幕并启动浏览器',
   verify: '验证控制通道与实时画面',
 }
 export function Setup({
@@ -51,7 +51,6 @@ export function Setup({
     user: 'root',
     port: '22',
     identity: '',
-    origins: '',
     allowAI: false,
   })
   useEffect(() => {
@@ -205,17 +204,6 @@ export function Setup({
             onSubmit={(e) => {
               e.preventDefault()
               const password = e.currentTarget.querySelector<HTMLInputElement>('[name=password]')
-              const origins = draft.origins
-                .split(/[，,\\s]+/)
-                .filter(Boolean)
-                .map((v) => {
-                  try {
-                    const u = new URL(v)
-                    if (!u.username && !u.password && u.pathname === '/' && !u.search && !u.hash)
-                      return u.origin
-                  } catch {}
-                  return ''
-                })
               const selection =
                 src === 'manual'
                   ? {
@@ -232,10 +220,9 @@ export function Setup({
                 name: name.trim() || draft.host.trim().slice(0, 60),
                 password: password?.value || undefined,
                 allowAI: draft.allowAI,
-                origins,
               })
               if (!req.success) {
-                warn('请检查地址、端口、用户名和允许的站点。私钥只填写 ~/.ssh/ 下的文件名。')
+                warn('请检查地址、端口和用户名。私钥只填写 ~/.ssh/ 下的文件名。')
                 return
               }
               if (password) password.value = ''
@@ -322,23 +309,17 @@ export function Setup({
             ) : (
               <small>使用已选别名的 SSH 配置。加密私钥请先加入 SSH Agent。</small>
             )}
-            <label>
-              额外允许访问的站点（可选）
-              <input
-                value={draft.origins}
-                placeholder="https://example.com"
-                onChange={(e) => setDraft({ ...draft, origins: e.target.value })}
-              />
-              <small>默认只开放远端测试站。填写完整来源，多个地址以逗号分隔。</small>
-            </label>
             <label className="rb-check">
               <input
                 type="checkbox"
                 checked={draft.allowAI}
                 onChange={(e) => setDraft({ ...draft, allowAI: e.target.checked })}
               />
-              允许 DSH 读取和操作授权站点
+              允许 DSH 读取和操作网页
             </label>
+            <small>
+              手动浏览无需勾选。开启后，DSH 可打开、读取和操作任意 HTTP 或 HTTPS 网页。你接管时会暂停 DSH。
+            </small>
             <button className="rb-main" disabled={!!waiting || (!secure && mode === 'password')}>
               {waiting ? '正在检测…' : '检测环境'}
             </button>
@@ -369,7 +350,8 @@ export function Setup({
                 ['权限', r.privilege],
                 ['需要安装', r.missing.join('、') || '运行服务'],
                 ['DSH 操作', r.allowAI ? '已允许' : '已关闭'],
-                ['站点', r.origins.join('、')],
+                ['虚拟屏幕', '自动选择空闲编号'],
+                ['网页访问', 'HTTP / HTTPS'],
               ].map(([k, v]) => (
                 <div key={k}>
                   <small>{k}</small>
@@ -383,9 +365,9 @@ export function Setup({
               <>
                 <p>
                   {r.existing
-                    ? '将更新目标 VPS 上的服务并重启浏览器，未保存的页面会关闭。'
+                    ? '将重启浏览器并移除旧版自带的测试站。请先保存页面内容。'
                     : '将安装依赖和专用 Node.js，创建 dsh-rb 账户和受限 SSH 密钥。'}{' '}
-                  启动两个开机服务，测试站仅监听 VPS 回环端口 18321。
+                  浏览器服务将开机启动，通过 SSH 连接，无需额外监听端口。
                 </p>
                 {current && <small>成功后将替换「{current}」的本地登记并保留备份。</small>}
                 <form

@@ -11,8 +11,7 @@ fi
 base=/opt/dsh-remote-browser
 install=new
 if [ -e "$base/.managed-v2" ]; then install=managed
-elif [ -e "$base" ] || [ -e /var/lib/dsh-rb ] || id dsh-rb >/dev/null 2>&1 || [ -e /etc/systemd/system/dsh-rb.service ] || [ -e /etc/systemd/system/dsh-rb-site.service ]; then install=conflict
-elif [ -e /tmp/.X91-lock ] || (command -v ss >/dev/null && ss -H -lnt 'sport = :18321' | grep -q .); then install=occupied
+elif [ -e "$base" ] || [ -e /var/lib/dsh-rb ] || id dsh-rb >/dev/null 2>&1 || [ -e /etc/systemd/system/dsh-rb.service ]; then install=conflict
 fi
 missing=
 for x in Xvnc tigervncconfig openbox xauth curl xz; do
