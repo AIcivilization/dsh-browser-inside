@@ -26,7 +26,55 @@ if [ ! -e "$base/.managed-v2" ]; then
   mkdir -m 0755 "$base"
   touch "$base/.managed-v2"
 fi
-[ ! -e "$base/device.pub" ] || [ "$(cat "$base/device.pub")" = "$3" ] || fail account
+# Bind approval to the primary public key observed by this inspection.
+# A second DSH can only be added explicitly; never replace the existing key.
+auth="$home/.ssh/authorized_keys"
+prefix="restrict,command=\"$base/current/relay\" "
+public_key=$3
+entry="$prefix$public_key"
+[[ "$3" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+\ dsh-(remote-browser|browser-inside)$ ]] || fail account
+owner=none
+if [ -e "$base/device.pub" ]; then
+  owner=$(sha256sum "$base/device.pub" | cut -d' ' -f1)
+  [ "$owner" = "$5" ] || fail changed
+  if [ "$(cat "$base/device.pub")" != "$3" ] && ! grep -Fxq -- "$entry" "$auth" 2>/dev/null; then
+    [ "$6" = add ] || [ "$6" = grant-link ] || fail account
+  fi
+else
+  [ "$5" = none ] && [ ! -s "$auth" ] || fail changed
+fi
+commit_device(){
+  [ ! -L "$auth" ] || fail account
+  if grep -Fxq -- "$entry" "$auth" 2>/dev/null; then return; fi
+  local tmp
+  tmp=$(mktemp "$home/.ssh/.dsh-keys.XXXXXXXX")
+  if [ -s "$auth" ]; then cat "$auth" >"$tmp"; fi
+  printf '%s\n' "$entry" >>"$tmp"
+  chmod 0644 "$tmp"
+  if [ "$owner" = none ]; then
+    printf '%s\n' "$public_key" >"$base/device.pub.tmp"
+    mv -T "$base/device.pub.tmp" "$base/device.pub"
+  fi
+  if ! mv -T "$tmp" "$auth"; then
+    rm -f -- "$tmp"
+    if [ "$owner" = none ]; then rm -f "$base/device.pub"; fi
+    fail account
+  fi
+}
+# Linking another device to an already running browser must not restart it.
+if [ "$6" = link ] || [ "$6" = grant-link ]; then
+  step account
+  systemctl is-active --quiet dsh-rb.service && test -s "$data/ready" && test -S "$data/control.sock" && test -S "$data/work/screen.sock" || fail changed
+  "$base/node-24.22.3/bin/node" -e '
+    const current = require(process.argv[1])
+    const next = JSON.parse(Buffer.from(process.argv[2], "base64"))
+    if (current.origins !== "web" || current.hostId !== next.hostId || current.envId !== next.envId ||
+        (next.allowAI && !current.allowAI)) process.exit(1)
+  ' "$base/current/config.json" "$4" || fail changed
+  commit_device
+  echo RB_READY
+  exit 0
+fi
 [ "$(df -Pm /opt|awk 'END{print $4}')" -ge 2048 ] || fail memory
 release=$(mktemp -d "$base/release.XXXXXXXX")
 old=$(readlink "$base/current" || true)
@@ -45,6 +93,38 @@ activate(){
   ln -s "$1" "$base/.switch.$$"
   mv -Tf "$base/.switch.$$" "$base/current"
 }
+# Ubuntu 24.04 restricts user namespaces for Chromium outside its stock
+# installation path. Only the root-owned binary in this release gets userns.
+drop_profile(){
+  local dir="$1" file
+  [[ "$dir" =~ ^/opt/dsh-remote-browser/release\.[a-zA-Z0-9]{8}$ ]] || return 0
+  file="/etc/apparmor.d/dsh-rb-${dir##*.}"
+  if [ -f "$dir/apparmor" ] && cmp -s "$file" "$dir/apparmor"; then
+    apparmor_parser -R "$file" >/dev/null 2>&1 || true
+    rm -f -- "$file"
+  fi
+}
+browser_profile(){
+  [ "$ID" = ubuntu ] && [ "$VERSION_ID" = 24.04 ] && [ -n "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || return 0
+  [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || true)" = 1 ] || return 0
+  step sandbox
+  command -v apparmor_parser >/dev/null || fail sandbox
+  local path name file
+  path=$(realpath -e "$exe") || fail sandbox
+  [[ "$path" =~ ^/opt/dsh-remote-browser/release\.[a-zA-Z0-9]{8}/browsers/chromium-[0-9]+/chrome-linux(64|-arm64|-x64)?/chrome$ ]] || fail sandbox
+  [[ "$path" = "$release"/browsers/* ]] && [ "$(stat -c %u "$path")" = 0 ] || fail sandbox
+  chgrp "$account" "$release/browsers"
+  chmod 0750 "$release/browsers"
+  name="dsh-rb-${release##*.}"
+  file="/etc/apparmor.d/$name"
+  [ ! -e "$file" ] && [ ! -L "$file" ] || fail sandbox
+  printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile %s "%s" flags=(unconfined) {\n  userns,\n}\n' "$name" "$path" >"$release/apparmor"
+  install -m 0644 "$release/apparmor" "$file"
+  if ! apparmor_parser -a "$file"; then
+    rm -f -- "$file"
+    fail sandbox
+  fi
+}
 rollback(){
   if [ "$done_ok" = 1 ]; then return; fi
   set +e
@@ -61,7 +141,10 @@ rollback(){
       systemctl daemon-reload
     fi
   fi
-  if [ "$(readlink "$base/current")" != "$release" ]; then rm -rf -- "$release"; fi
+  if [ "$(readlink "$base/current")" != "$release" ]; then
+    drop_profile "$release"
+    rm -rf -- "$release"
+  fi
 }
 trap rollback EXIT
 step upload
@@ -112,9 +195,7 @@ fi
 [ "$(getent passwd "$account"|cut -d: -f6)" = "$home" ] || fail conflict
 install -d -m 0755 -o root -g root "$home" "$home/.ssh"
 install -d -m 0700 -o "$account" -g "$account" "$home/.local"
-printf '%s\n' "$3" >"$base/device.pub"
-printf 'restrict,command="%s/current/relay" %s\n' "$base" "$3" >"$home/.ssh/authorized_keys"
-chmod 0644 "$home/.ssh/authorized_keys"
+browser_profile
 step start
 switching=1
 systemctl stop dsh-rb.service 2>/dev/null || true
@@ -125,6 +206,8 @@ systemctl enable dsh-rb.service >/dev/null
 systemctl start dsh-rb.service
 for i in {1..180}; do
   if systemctl is-active --quiet dsh-rb.service && test -s "$data/ready" && test -S "$data/control.sock" && test -S "$data/work/screen.sock"; then
+    # A failed first launch must not claim the device or grant SSH access.
+    commit_device
     done_ok=1
     if [ "$own_site" = 1 ] && cmp -s "$legacy" "$old/dsh-rb-site.service"; then
       if systemctl disable --now dsh-rb-site.service; then
@@ -136,6 +219,7 @@ for i in {1..180}; do
       previous=$(readlink "$base/previous" || true)
       ln -sfn "$old" "$base/previous"
       if [[ "$previous" =~ ^/opt/dsh-remote-browser/release\.[a-zA-Z0-9]{8}$ && "$previous" != "$old" && "$previous" != "$release" ]]; then
+        drop_profile "$previous"
         rm -rf -- "$previous"
       fi
     fi

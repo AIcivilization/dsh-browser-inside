@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { readFile, writeFile, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { config, linuxConfig, setupRequest, selection, type SetupRequest } from '@rb/protocol'
 import { channelArgs } from '../../packages/plugin/src/host/transport/ssh.ts'
 import { adminArgs } from '../../packages/plugin/src/host/setup/admin.ts'
 import { discover } from '../../packages/plugin/src/host/setup/catalog.ts'
 import { defaultConfig, saveConfig } from '../../packages/plugin/src/host/setup/paths.ts'
-import { reportFor, Wizard } from '../../packages/plugin/src/host/setup/provision.ts'
+import { checkDevice, reportFor, Wizard } from '../../packages/plugin/src/host/setup/provision.ts'
 import { BrowserService, loadConfig } from '../../packages/plugin/src/host/service.ts'
 
 const manual = { source: 'manual' as const, user: 'admin', host: '203.0.113.5', port: 2222 }
@@ -181,3 +181,73 @@ test('renamed plugin keeps the old config next to its device keys and prefers an
     assert.equal(defaultConfig(home), join(current, 'config.json'))
     assert.equal(JSON.parse(await readFile(join(old, 'config.json'), 'utf8')).name, prior.name)
   }))
+
+const probe = (details: string, allowAI = true) => {
+  const request: Extract<SetupRequest, { op: 'inspect' }> = {
+    op: 'inspect',
+    selection: manual,
+    name: 'test',
+    allowAI,
+  }
+  const output =
+    'RB_INFO|ubuntu|24.04|x86_64|4096|9000|sudo|managed|yes|' + 'c'.repeat(32) + '|Chromium\n' + details
+  return { ...reportFor(output, 'host', request), output }
+}
+test('failed Ubuntu installation advertises the scoped browser rule and recovery', async () => {
+  const { machine, report, output } = probe('RB_APPARMOR\nRB_INCOMPLETE\n')
+  assert.equal(report.appArmor, true)
+  assert.equal(report.incomplete, true)
+  assert.equal(await checkDevice(output, machine, report), 'none')
+  assert.equal(report.device, 'first')
+  assert(!report.linkOnly)
+  assert(!report.reason)
+})
+test('missing device key needs explicit approval, known hosts keep their original key', () =>
+  temp(async (home) => {
+    const saved = process.env.DSH_RB_CONFIG
+    process.env.DSH_RB_CONFIG = join(home, 'config.json')
+    try {
+      const pub = 'ssh-ed25519 TESTKEY dsh-browser-inside\n'
+      const hash = (s: string) => createHash('sha256').update(s).digest('hex')
+      const primary = hash(pub)
+      const inspect = async (details: string, allow = true, configured?: string) => {
+        const { machine, report, output } = probe(details, allow)
+        const owner = await checkDevice(output, machine, report, configured)
+        return { machine, report, owner }
+      }
+      const failed = await inspect('RB_OWNER|' + primary + '\nRB_INCOMPLETE')
+      assert.equal(failed.report.device, 'additional')
+      assert(!failed.report.linkOnly)
+      assert.equal(failed.owner, primary)
+      assert(!JSON.stringify(failed.report).includes(primary))
+      const running = 'RB_OWNER|' + primary + '\nRB_RUNNING|ai'
+      const extra = await inspect(running)
+      assert.equal(extra.report.device, 'additional')
+      assert(extra.report.linkOnly)
+      assert.deepEqual(await readdir(home), [])
+      const manualOnly = running.replace('|ai', '|manual')
+      assert((await inspect(manualOnly)).report.reason)
+      assert(!(await inspect(manualOnly, false)).report.reason)
+      const keyId = hash('dsh-rb:' + extra.machine).slice(0, 32)
+      await mkdir(join(home, 'keys'))
+      await writeFile(join(home, 'keys', keyId + '.pub'), pub)
+      const primaryHost = await inspect(running, true, keyId)
+      assert.equal(primaryHost.report.device, 'known')
+      assert(!primaryHost.report.linkOnly)
+      const returning = await inspect(
+        'RB_OWNER|' + '8'.repeat(64) + '\nRB_DEVICE|' + primary + '\nRB_RUNNING|ai',
+      )
+      assert.equal(returning.report.device, 'known')
+      assert(returning.report.linkOnly)
+    } finally {
+      if (saved) process.env.DSH_RB_CONFIG = saved
+      else delete process.env.DSH_RB_CONFIG
+    }
+  }))
+test('registration never accepts key data or a replacement flag from the panel', () => {
+  const op = { op: 'deploy', plan: randomUUID(), authorizeDevice: true }
+  assert(setupRequest.safeParse(op).success)
+  assert(!setupRequest.safeParse({ ...op, deviceKey: 'extra' }).success)
+  assert(!setupRequest.safeParse({ ...op, replace: true }).success)
+  assert(!setupRequest.safeParse({ ...op, authorizeDevice: 'yes' }).success)
+})

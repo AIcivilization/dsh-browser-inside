@@ -11,7 +11,7 @@ import { keyFile } from './paths.ts'
 import type { BrowserService } from '../service.ts'
 
 type Inspect = Extract<SetupRequest, { op: 'inspect' }>
-type Plan = { id: string; request: Inspect; report: Report; machine: string; expires: number }
+type Plan = { id: string; request: Inspect; report: Report; machine: string; owner: string; expires: number }
 const asset = (name: string) =>
   readFile(
     fileURLToPath(
@@ -53,17 +53,49 @@ export function reportFor(output: string, target: string, request: Inspect) {
     space: Number(disk),
     privilege,
     existing: mode === 'managed',
+    incomplete: /^RB_INCOMPLETE$/m.test(output),
+    appArmor: /^RB_APPARMOR$/m.test(output),
+    device: 'first',
+    linkOnly: false,
     missing: missing?.trim().split(/\s+/).filter(Boolean) ?? [],
     allowAI: request.allowAI,
     reason,
   }
   return { report, machine }
 }
-async function deviceKey(machine: string) {
-  const id = createHash('sha256')
+function keyId(machine: string) {
+  return createHash('sha256')
     .update('dsh-rb:' + machine)
     .digest('hex')
     .slice(0, 32)
+}
+export async function checkDevice(output: string, machine: string, report: Report, configuredKey?: string) {
+  const owner = output.match(/^RB_OWNER\|([0-9a-f]{64})$/m)?.[1]
+  if (!owner) return 'none'
+  let local: string | undefined
+  try {
+    const pub = await readFile(keyFile(keyId(machine)) + '.pub')
+    local = createHash('sha256').update(pub).digest('hex')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+      throw new SetupError('无法读取当前 DSH 的设备公钥')
+  }
+  const registered = local && (local === owner || output.split('\n').includes('RB_DEVICE|' + local))
+  report.device = registered ? 'known' : 'additional'
+  const running = output.match(/^RB_RUNNING\|(manual|ai)$/m)?.[1]
+  // A retry after a successful grant may have no saved local configuration yet.
+  if (
+    running &&
+    (!registered || (configuredKey !== keyId(machine) && (running === 'ai' || !report.allowAI)))
+  ) {
+    report.linkOnly = true
+    if (report.allowAI && running === 'manual' && !report.reason)
+      report.reason = '已有浏览器未开启 DSH 操作。请返回取消勾选，或先在原设备上开启后再添加。'
+  }
+  return owner
+}
+async function deviceKey(machine: string) {
+  const id = keyId(machine)
   const file = keyFile(id)
   await mkdir(dirname(file), { recursive: true, mode: 0o700 })
   try {
@@ -107,12 +139,20 @@ async function install(
       direct: route.source === 'manual' ? { host: route.host, port: route.port } : undefined,
     },
   })
-  const data = await asset('runtime.tar.gz')
+  const data = report.linkOnly ? Buffer.alloc(0) : await asset('runtime.tar.gz')
   const args = [
     machine,
     createHash('sha256').update(data).digest('hex'),
     key.pub,
     Buffer.from(JSON.stringify(remote)).toString('base64'),
+    plan.owner,
+    report.linkOnly
+      ? report.device === 'additional'
+        ? 'grant-link'
+        : 'link'
+      : report.device === 'additional'
+        ? 'add'
+        : 'deploy',
   ]
   const elevate =
     report.privilege === 'root' ? '' : report.privilege === 'sudo' ? 'sudo -n -- ' : "sudo -k -S -p '' -- "
@@ -170,6 +210,8 @@ export class Wizard {
         this.reset()
         if (!plan || plan.id !== op.plan || plan.expires <= Date.now())
           throw new SetupError('检测结果已过期，请重新检测')
+        if ((plan.report.device === 'additional') !== !!op.authorizeDevice)
+          throw new SetupError('请重新检测并确认是否授权此 DSH 设备')
         const progress = (stage: string) => this.send({ type: 'setup', step: 'progress', stage })
         await this.service.provision(
           this.sid,
@@ -199,10 +241,11 @@ export class Wizard {
           approval: op.op === 'trust' ? op.fingerprint : undefined,
         })
         const { report, machine } = reportFor(out, target, request)
+        const owner = await checkDevice(out, machine, report, this.service.conf?.managed?.keyId)
         if (signal.aborted) return
         const id = randomUUID()
         if (!report.reason) {
-          this.plan = { request, report, machine, id, expires: Date.now() + 300000 }
+          this.plan = { request, report, machine, owner, id, expires: Date.now() + 300000 }
           this.expire()
         }
         this.send({ type: 'setup', step: 'review', plan: id, report })

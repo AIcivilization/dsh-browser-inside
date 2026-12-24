@@ -171,6 +171,10 @@ export type Report = {
   space: number
   privilege: string
   existing: boolean
+  incomplete: boolean
+  appArmor: boolean
+  device: 'first' | 'known' | 'additional'
+  linkOnly: boolean
   missing: string[]
   target: string
   name: string
@@ -187,7 +191,12 @@ export const setupRequest = z.discriminatedUnion('op', [
     allowAI: z.boolean(),
   }),
   z.strictObject({ op: z.literal('trust'), fingerprint: z.string().regex(/^SHA256:[a-zA-Z0-9+/]{43}$/) }),
-  z.strictObject({ op: z.literal('deploy'), plan: z.uuid(), sudoPassword: secret.optional() }),
+  z.strictObject({
+    op: z.literal('deploy'),
+    plan: z.uuid(),
+    sudoPassword: secret.optional(),
+    authorizeDevice: z.literal(true).optional(),
+  }),
   z.strictObject({ op: z.literal('cancelSetup') }),
 ])
 export type SetupRequest = z.infer<typeof setupRequest>

@@ -20,6 +20,7 @@ const stages: Record<string, string> = {
   node: '准备独立 Node.js 环境',
   browser: '配置 Chromium 和沙盒',
   account: '配置专用账户和连接密钥',
+  sandbox: '配置 Chromium 专用的 AppArmor 规则',
   start: '分配空闲屏幕并启动浏览器',
   verify: '验证控制通道与实时画面',
 }
@@ -44,6 +45,7 @@ export function Setup({
   const [waiting, pending] = useState('')
   const [step, show] = useState<'start' | 'list' | 'edit' | 'review' | 'trust' | 'run'>('start')
   const [stage, setStage] = useState('')
+  const [grant, setGrant] = useState(false)
   const [review, setReview] = useState<Extract<Reply, { step: 'review' }>>()
   const [trust, setTrust] = useState<Extract<Reply, { step: 'trust' }>>()
   const [draft, setDraft] = useState({
@@ -69,6 +71,7 @@ export function Setup({
       show('trust')
     }
     if (reply.step === 'review') {
+      setGrant(false)
       setReview(reply)
       show('review')
     }
@@ -112,9 +115,9 @@ export function Setup({
     start: '添加远程浏览器',
     list: src === 'manager' ? '从 VPS Manager 导入' : '从 SSH 配置导入',
     edit: pick?.alias || '手动添加 VPS',
-    review: '确认部署环境',
+    review: r?.linkOnly ? '连接已有浏览器' : '确认部署环境',
     trust: '确认 SSH 主机指纹',
-    run: '部署远程浏览器',
+    run: r?.linkOnly ? '连接远程浏览器' : '部署远程浏览器',
   }[step]
   const level = step === 'run' ? 3 : step === 'review' ? 2 : 1
   const secure = window.isSecureContext || location.protocol === 'dsh:'
@@ -348,7 +351,25 @@ export function Setup({
                 ['内存', r.memory + ' MiB'],
                 ['可用磁盘', r.space + ' MiB'],
                 ['权限', r.privilege],
-                ['需要安装', r.missing.join('、') || '运行服务'],
+                [
+                  '当前 DSH 设备',
+                  r.device === 'known'
+                    ? '密钥已匹配'
+                    : r.device === 'additional'
+                      ? '尚未授权，原设备已绑定'
+                      : '首次登记',
+                ],
+                [
+                  '服务状态',
+                  r.incomplete
+                    ? '上次部署未完成'
+                    : r.linkOnly
+                      ? '已运行，直接连接'
+                      : r.existing
+                        ? '已有安装'
+                        : '尚未部署',
+                ],
+                ...(!r.linkOnly ? [['需要安装', r.missing.join('、') || '运行服务']] : []),
                 ['DSH 操作', r.allowAI ? '已允许' : '已关闭'],
                 ['虚拟屏幕', '自动选择空闲编号'],
                 ['网页访问', 'HTTP / HTTPS'],
@@ -364,23 +385,46 @@ export function Setup({
             ) : (
               <>
                 <p>
-                  {r.existing
-                    ? '将重启浏览器并移除旧版自带的测试站。请先保存页面内容。'
-                    : '将安装依赖和专用 Node.js，创建 dsh-rb 账户和受限 SSH 密钥。'}{' '}
-                  浏览器服务将开机启动，通过 SSH 连接，无需额外监听端口。
+                  {r.linkOnly
+                    ? '将连接已有的浏览器并共享其登录状态，保留原设备授权。无需重启浏览器。'
+                    : r.incomplete
+                      ? '将重试未完成的部署，保留现有浏览器资料。'
+                      : r.existing
+                        ? '将重启浏览器并移除旧版自带的测试站。请先保存页面内容。'
+                        : '将安装依赖和专用 Node.js，创建 dsh-rb 账户和受限 SSH 密钥。'}{' '}
+                  {!r.linkOnly && '浏览器服务将开机启动，通过 SSH 连接，无需额外监听端口。'}
+                  {!r.linkOnly &&
+                    r.appArmor &&
+                    ' 将仅为插件安装的 Chromium 配置 AppArmor 规则，保留浏览器沙盒。'}
                 </p>
                 {current && <small>成功后将替换「{current}」的本地登记并保留备份。</small>}
                 <form
                   autoComplete="off"
                   onSubmit={(e) => {
                     e.preventDefault()
-                    const el = e.currentTarget.querySelector<HTMLInputElement>('input')
-                    send({ op: 'deploy', plan: review.plan, sudoPassword: el?.value })
+                    const el = e.currentTarget.querySelector<HTMLInputElement>('input[type=password]')
+                    send({
+                      op: 'deploy',
+                      plan: review.plan,
+                      sudoPassword: el?.value,
+                      ...(r.device === 'additional' && grant ? { authorizeDevice: true as const } : {}),
+                    })
                     if (el) el.value = ''
                     show('run')
                     setStage('prepare')
                   }}
                 >
+                  {r.device === 'additional' && (
+                    <label className="rb-check">
+                      <input
+                        type="checkbox"
+                        required
+                        checked={grant}
+                        onChange={(e) => setGrant(e.target.checked)}
+                      />
+                      授权此 DSH 访问同一浏览器和登录状态，保留原设备访问权限
+                    </label>
+                  )}
                   {r.privilege === 'password' && (
                     <label>
                       sudo 密码
@@ -388,8 +432,19 @@ export function Setup({
                       {!secure && <small>请使用本机 DSH 或 HTTPS 后输入密码。</small>}
                     </label>
                   )}
-                  <button className="rb-main" disabled={!!waiting || (!secure && r.privilege === 'password')}>
-                    确认并部署
+                  <button
+                    className="rb-main"
+                    disabled={
+                      !!waiting ||
+                      (r.device === 'additional' && !grant) ||
+                      (!secure && r.privilege === 'password')
+                    }
+                  >
+                    {r.linkOnly
+                      ? r.device === 'additional'
+                        ? '授权并连接'
+                        : '连接已有浏览器'
+                      : '确认并部署'}
                   </button>
                 </form>
               </>

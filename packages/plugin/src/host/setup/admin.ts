@@ -172,7 +172,11 @@ export async function admin(
     const failure = out.match(/RB_FAIL ([a-z]+)/)?.[1]
     if (failure === 'changed') throw new SetupError('目标主机与检测结果不一致，已停止部署')
     if (failure === 'conflict') throw new SetupError('检测到同名系统资源或其他安装任务，已停止部署')
-    if (failure === 'account') throw new SetupError('此服务已绑定另一把设备密钥，未替换原有授权')
+    if (failure === 'account') throw new SetupError('设备授权与检测结果不符，请重新检测并核对原设备授权')
+    if (failure === 'sandbox')
+      throw new SetupError(
+        '无法加载 Chromium 专用的 AppArmor 规则。请检查 VPS 的 apparmor 服务及 apparmor_parser 权限，保留系统沙盒设置。',
+      )
     if (failure === 'ready')
       throw new SetupError('浏览器未就绪，已尝试恢复原服务。请检查远端 systemd 日志和 Chromium 沙盒')
     if (failure === 'memory') throw new SetupError('远端内存或存储空间不足')
@@ -182,6 +186,7 @@ export async function admin(
       node: 'Node.js 或 Playwright 安装失败，请检查 VPS 到 nodejs.org 和 npm 的连接',
       browser: 'Chromium 安装失败，请检查软件源及浏览器下载网络',
       account: '无法创建专用账户，请检查用户管理权限',
+      sandbox: '配置 Chromium 专用的 AppArmor 规则失败，请检查系统日志',
       start: '启动失败，请查看远端 dsh-rb 的 systemd 日志',
     }
     if (failures[stage]) throw new SetupError(failures[stage])

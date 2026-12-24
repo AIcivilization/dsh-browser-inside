@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { configFile, saveConfig } from './setup/paths.ts'
 import { SetupError } from './setup/catalog.ts'
 import { EventEmitter } from 'node:events'
-import { config, fail, target, type State, type Config, type Op, type Response } from '@rb/protocol'
+import { config, codeOf, fail, target, type State, type Config, type Op, type Response } from '@rb/protocol'
 import { RPC, sshDial, type Dial } from './transport/ssh.ts'
 
 export function loadConfig() {
@@ -32,6 +32,27 @@ export class BrowserService extends EventEmitter {
     super()
     this.dial = dial ?? (conf ? sshDial(conf) : undefined)
   }
+  private async verifyScreen() {
+    const { ticket } = await this.rpc!.call({ op: 'view', device: 'setup-check' })
+    if (!ticket) fail('NOT_READY')
+    const screen = this.screen(ticket)
+    await new Promise<void>((ok, bad) => {
+      const timeout = setTimeout(() => screen.destroy(), 12000)
+      let buf = ''
+      screen.on('error', bad)
+      screen.on('close', () => {
+        clearTimeout(timeout)
+        bad(new Error('screen'))
+      })
+      screen.on('data', (chunk) => {
+        buf += chunk.toString('ascii')
+        if (buf.length < 12) return
+        if (buf.startsWith('RFB 003.')) ok()
+        else bad(new Error('screen'))
+        screen.destroy()
+      })
+    })
+  }
   async provision(sid: string, deploy: () => Promise<Config>, signal: AbortSignal) {
     if (this.sid || this.connecting || this.configuring)
       throw new SetupError('请先断开当前会话，等待其他部署完成')
@@ -46,26 +67,14 @@ export class BrowserService extends EventEmitter {
       this.dial = sshDial(next)
       try {
         await this.openConnection(sid)
-        const { ticket } = await this.rpc!.call({ op: 'view', device: 'setup-check' })
-        if (!ticket) fail('NOT_READY')
-        const screen = this.screen(ticket)
-        await new Promise<void>((ok, bad) => {
-          const timeout = setTimeout(() => screen.destroy(), 12000)
-          let buf = ''
-          screen.on('error', bad)
-          screen.on('close', () => {
-            clearTimeout(timeout)
-            bad(new Error('screen'))
-          })
-          screen.on('data', (chunk) => {
-            buf += chunk.toString('ascii')
-            if (buf.length < 12) return
-            if (buf.startsWith('RFB 003.')) ok()
-            else bad(new Error('screen'))
-            screen.destroy()
-          })
-        })
-      } catch {
+        // A paused session rejects all viewer tickets until the user takes
+        // control. Validate the control channel without lifting that pause.
+        if (this.state?.mode !== 'paused') await this.verifyScreen()
+      } catch (error) {
+        if (codeOf(error) === 'BUSY')
+          throw new SetupError(
+            '浏览器正被另一个 DSH 对话占用。请先在原对话中点「断开」，然后在这里重新检测并连接。',
+          )
         throw new SetupError('服务已安装，但控制或画面连接失败。请检查 SSH 是否允许 dsh-rb 账户使用公钥登录')
       }
       signal.throwIfAborted()
