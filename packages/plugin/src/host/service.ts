@@ -92,12 +92,15 @@ export class BrowserService extends EventEmitter {
   }
   info(sid: string, device: string) {
     const bound = this.sid === sid && !this.configuring
+    const busy = this.configuring || (!!this.sid && !bound)
     return {
       name: this.conf?.name,
       configured: !!this.conf,
       needsUpdate: !!this.conf?.managed && !this.conf.managed.web,
       allowAI: this.conf?.allowAI ?? false,
-      busy: this.configuring || (!!this.sid && !bound),
+      busy,
+      bound,
+      owner: busy && this.sid && !bound ? this.sid.slice(-8) : undefined,
       state: bound ? this.state : undefined,
       mine: bound && this.device === device,
     }

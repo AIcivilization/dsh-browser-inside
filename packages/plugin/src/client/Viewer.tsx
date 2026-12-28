@@ -5,6 +5,8 @@ interface Screen {
   viewOnly: boolean
   scaleViewport: boolean
   resizeSession: boolean
+  qualityLevel: number
+  compressionLevel: number
   addEventListener: (type: string, cb: () => void) => void
   disconnect(): void
 }
@@ -37,6 +39,9 @@ export function Viewer({ ticket, manual, retry }: { ticket: string; manual: bool
         screen.viewOnly = !manual
         screen.scaleViewport = true
         screen.resizeSession = manual
+        // Slow SSH links: trade a little image fidelity for much smaller frames.
+        screen.qualityLevel = 4
+        screen.compressionLevel = 3
         screen.addEventListener('connect', () => {
           if (active) setPhase('live')
         })

@@ -9,6 +9,8 @@ type Info = {
   needsUpdate?: boolean
   name?: string
   busy: boolean
+  bound?: boolean
+  owner?: string
   allowAI: boolean
   mine: boolean
   state?: State
@@ -153,7 +155,7 @@ export function Panel({ sessionId, useTabInfo }: Props) {
         <strong>{info?.name || '远程浏览器'}</strong>
         {state && (
           <small>
-            {state.hostId} / {state.envId}
+            已绑定当前对话 · {state.hostId} / {state.envId}
           </small>
         )}
         {info?.configured && !state && !info.busy && !setup && (
@@ -175,6 +177,9 @@ export function Panel({ sessionId, useTabInfo }: Props) {
         )}
       </header>
       {error && !setup && <div role="alert">{error}</div>}
+      {info?.bound && state && (
+        <p className="rb-binding">此浏览器绑定当前对话：左侧对话中的 DSH 可读取和操作它，其他对话不能占用。</p>
+      )}
       {setup ? (
         <Setup
           current={info?.name}
@@ -204,7 +209,9 @@ export function Panel({ sessionId, useTabInfo }: Props) {
                     : !info
                       ? '正在连接 DSH…'
                       : info.busy
-                        ? '其他对话正在使用'
+                        ? info.owner
+                          ? `浏览器已被另一个对话占用（…${info.owner}）`
+                          : '其他对话正在使用'
                         : info.configured
                           ? '连接远程浏览器'
                           : '准备设置 VPS'}
@@ -212,7 +219,9 @@ export function Panel({ sessionId, useTabInfo }: Props) {
           <small>
             {info?.needsUpdate && !state
               ? '旧版远端服务仍有站点限制。点击「设置 VPS」，重新选择原主机并部署新版即可解除。'
-              : '网页只在指定的 Linux VPS 上运行。'}
+              : info?.busy && info.owner
+                ? '浏览器同一时间只属于一个对话。请回到原对话右栏点「断开」，再回到这里连接。'
+                : '连接后绑定当前对话：左侧对话中的 DSH 可读取和操作它，其他对话不能占用。网页只在指定的 Linux VPS 上运行。'}
           </small>
           {offline ? (
             <button onClick={() => retry((n) => n + 1)}>重连 DSH</button>

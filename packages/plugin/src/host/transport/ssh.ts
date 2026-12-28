@@ -1,13 +1,41 @@
 import { spawn } from 'node:child_process'
 import { Duplex } from 'node:stream'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { chmodSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { config, command, response, fail, Fault, type Response, type Op, type Config } from '@rb/protocol'
 import { lines, encode } from '@rb/protocol/src/wire.ts'
 
-import { keyFile } from '../setup/paths.ts'
+import { configFile, keyFile } from '../setup/paths.ts'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-export function baseSSH() {
+// Reuse one authenticated SSH transport across the control and display channels.
+// Each fresh `ssh` costs a full handshake (about 2.4 s on a high-latency VPS),
+// and every ticket or takeover opens a new display channel.
+function muxSocket(c: Config) {
+  if (process.platform === 'win32') return undefined
+  try {
+    const uid = typeof process.getuid === 'function' ? process.getuid() : 'user'
+    const dir = join(tmpdir(), 'dsh-rb-' + uid)
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    chmodSync(dir, 0o700)
+    const scope = JSON.stringify([
+      configFile(),
+      c.hostId,
+      c.envId,
+      c.sshAlias,
+      c.managed?.keyId,
+      c.managed?.direct,
+      c.sshConfig,
+    ])
+    const path = join(dir, 'm-' + createHash('sha1').update(scope).digest('hex').slice(0, 16) + '.sock')
+    // macOS caps unix socket paths at 104 bytes; fall back to a private channel.
+    return path.length < 96 ? path : undefined
+  } catch {
+    return undefined
+  }
+}
+export function baseSSH(mux?: string) {
   return [
     '-T',
     '-o',
@@ -16,10 +44,9 @@ export function baseSSH() {
     'ForwardX11=no',
     '-o',
     'ClearAllForwardings=yes',
-    '-o',
-    'ControlPath=none',
-    '-o',
-    'ControlMaster=no',
+    ...(mux
+      ? ['-o', 'ControlMaster=auto', '-o', 'ControlPath=' + mux, '-o', 'ControlPersist=120']
+      : ['-o', 'ControlPath=none', '-o', 'ControlMaster=no']),
     '-o',
     'PermitLocalCommand=no',
     '-o',
@@ -33,7 +60,7 @@ export function baseSSH() {
   ]
 }
 export function channelArgs(c: Config, channel: 'display' | 'control') {
-  const args = [...baseSSH(), '-o', 'StrictHostKeyChecking=yes', '-o', 'BatchMode=yes']
+  const args = [...baseSSH(muxSocket(c)), '-o', 'StrictHostKeyChecking=yes', '-o', 'BatchMode=yes']
   if (c.managed) {
     const m = c.managed
     args.push('-o', 'IdentitiesOnly=yes', '-l', 'dsh-rb', '-i', keyFile(m.keyId))

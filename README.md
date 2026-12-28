@@ -1,6 +1,6 @@
 # DSH 远程浏览器 · dsh-browser-inside
 
-0.2.4 · [npm 安装包](https://www.npmjs.com/package/dsh-browser-inside) · 支持 VPS Manager、SSH 和手动添加
+0.2.5 · [npm 安装包](https://www.npmjs.com/package/dsh-browser-inside) · 支持 VPS Manager、SSH 和手动添加
 
 在本机 DSH 里指定一台 Linux VPS。Chromium、页面请求、浏览器配置和登录态都留在 Linux 上。DSH 负责理解对话并调用工具，插件负责连接、操作、实时画面和控制权交接。没有独立 Agent，也没有本机浏览器回退。
 
@@ -15,6 +15,8 @@
 ```sh
 dsh plugin --profile desktop add dsh-browser-inside@latest
 ```
+
+**0.2.5 变化**　画面质量与压缩档位按慢速链路调低，减少画面流量；SSH 控制与画面通道复用同一连接，减少每次切换画面/接管时的重复握手（高延迟 VPS 上每次约省 1–2 秒）。右栏明确显示「已绑定当前对话」，被其他对话占用时提示对应会话尾号和处理方式。
 
 **DSH 0.4 兼容**　0.2.4 起支持 DSH 0.4.x（含 0.4.0-rc.1），同时保留对 0.3.x 的支持。若 DSH 提示 `incompatible` 或日志出现 `Plugin dsh-browser-inside@… is incompatible with dsh 0.4`，请更新插件到 0.2.4 或更新版本后完全退出并重启 DSH。已登记并部署的 VPS 不需要重新部署。
 
