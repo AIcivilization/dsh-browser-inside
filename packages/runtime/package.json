@@ -1,10 +1,10 @@
 {
   "name": "@rb/runtime",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@rb/protocol": "0.2.3",
+    "@rb/protocol": "0.2.4",
     "playwright-core": "1.66.1"
   }
 }

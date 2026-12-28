@@ -1,7 +1,7 @@
 {
   "name": "dsh-browser-inside",
   "description": "DSH 远程浏览器 · 在 Linux VPS 上操作同一个 Chromium 页面，支持实时查看和人工接管",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
@@ -42,11 +42,11 @@
   },
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+    "dsh": ">=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-0 <0.5.0-0"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
-    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.4 <0.4.0-0"
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-0 <0.5.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-tools": {
@@ -59,6 +59,6 @@
   },
   "devDependencies": {
     "@novnc/novnc": "1.7.0",
-    "@rb/protocol": "0.2.3"
+    "@rb/protocol": "0.2.4"
   }
 }

@@ -1,6 +1,6 @@
 # DSH 远程浏览器 · dsh-browser-inside
 
-0.2.2 · [npm 安装包](https://www.npmjs.com/package/dsh-browser-inside) · 支持 VPS Manager、SSH 和手动添加
+0.2.4 · [npm 安装包](https://www.npmjs.com/package/dsh-browser-inside) · 支持 VPS Manager、SSH 和手动添加
 
 在本机 DSH 里指定一台 Linux VPS。Chromium、页面请求、浏览器配置和登录态都留在 Linux 上。DSH 负责理解对话并调用工具，插件负责连接、操作、实时画面和控制权交接。没有独立 Agent，也没有本机浏览器回退。
 
@@ -15,6 +15,8 @@
 ```sh
 dsh plugin --profile desktop add dsh-browser-inside@latest
 ```
+
+**DSH 0.4 兼容**　0.2.4 起支持 DSH 0.4.x（含 0.4.0-rc.1），同时保留对 0.3.x 的支持。若 DSH 提示 `incompatible` 或日志出现 `Plugin dsh-browser-inside@… is incompatible with dsh 0.4`，请更新插件到 0.2.4 或更新版本后完全退出并重启 DSH。已登记并部署的 VPS 不需要重新部署。
 
 **从旧版迁移**　如果以前用本项目的 `.tgz` 安装过 0.1.0 至 0.2.1，首次迁移请在上面的命令成功后、重启 DSH 前，执行一次 `dsh plugin --profile desktop remove dsh-remote-browser`。npm 上的同名旧包属于另一个项目。详细步骤见[升级说明](docs/setup.md)。已正常部署 0.2.1 的 VPS 可以直接连接。
 
@@ -44,7 +46,7 @@ dsh plugin --profile desktop add dsh-browser-inside@latest
 
 ## 开发
 
-使用支持的 Node.js 24 或 26 版本，具体范围见 [package.json](package.json)。宿主基线为 DSH 0.3.0-rc.4。工程独立于 dsh-vps-manager。
+使用支持的 Node.js 24 或 26 版本，具体范围见 [package.json](package.json)。宿主基线为 DSH 0.3.0-rc.4，已实测兼容 DSH 0.4.0-rc.1。工程独立于 dsh-vps-manager。
 
 ```sh
 npm ci

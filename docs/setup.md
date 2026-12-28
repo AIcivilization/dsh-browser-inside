@@ -2,6 +2,8 @@
 
 ## 安装和更新
 
+0.2.4 起兼容 DSH 0.4.x（含 0.4.0-rc.1），并继续支持 DSH 0.3.0-rc.4 及以上 0.3.x。DSH 提示 `incompatible` 时请更新插件并重启 DSH。
+
 本项目从 0.2.2 起使用 `dsh-browser-inside` 作为 npm 包名和 DSH 插件标识。首次使用请先启动一次 DeepSeek Harness Desktop。完全退出后执行下列命令。Web 用户先停止 DSH Web，将命令中的 `desktop` 换成 `web`。
 
 ```sh
